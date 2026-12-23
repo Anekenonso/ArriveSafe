@@ -1,11 +1,16 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Busy, HashChip, Verdict, baseTx, readinessChip, stellarAcct, stellarTx } from "../ui";
 
 type Json = Record<string, unknown>;
-const stellarTx = (h: string) => `https://stellar.expert/explorer/public/tx/${h}`;
-const stellarAcct = (a: string) => `https://stellar.expert/explorer/public/account/${a}`;
-const baseTx = (h: string) => `https://basescan.org/tx/${h}`;
+
+type Step = {
+  title: string;
+  state: "done" | "wait" | "info";
+  stateLabel: string;
+  body: React.ReactNode;
+};
 
 function Receipt() {
   const q = useSearchParams();
@@ -16,6 +21,7 @@ function Receipt() {
   const [arrival, setArrival] = useState<Json | null>(null);
   const [readiness, setReadiness] = useState<Json | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(Boolean(burn || address));
 
   useEffect(() => {
     (async () => {
@@ -31,40 +37,135 @@ function Receipt() {
           setReadiness(await r.json());
         }
       } catch (e) { setError((e as Error).message); }
+      finally { setLoading(false); }
     })();
   }, [burn, address]);
 
   const decoded = (arrival?.decoded || null) as Json | null;
   const recipient = String(decoded?.forwardRecipient || address || "");
   const simulation = (arrival?.simulation || null) as Json | null;
+  const recipientView = readiness
+    ? readinessChip(String(readiness.state || ""), Boolean(readiness.ready))
+    : null;
 
-  const rows: { step: string; body: React.ReactNode }[] = [];
-  if (burn) rows.push({ step: "1 · Burn on Base", body: <><a href={baseTx(burn)} target="_blank" rel="noreferrer">Basescan</a> · <span className="mono">{burn}</span>{decoded ? <> · {String(decoded.amountUsdc)} USDC, Base (domain 6) → Stellar (domain 27)</> : null}</> });
-  if (arrival) rows.push({ step: "2 · Circle attestation (Iris)", body: <>Status: {String(arrival.status)}{decoded ? <> · nonce <span className="mono">{String(decoded.nonce)}</span> · expirationBlock {String(decoded.expirationBlock)}{decoded.expirationBlock === "0" ? " (Standard — never expires)" : ""}</> : null}</> });
-  if (simulation) rows.push({ step: "3 · Before-state simulation", body: simulation.ok ? "mint_and_forward simulation succeeds against current mainnet state." : <>mint_and_forward simulation fails against current state ({String(simulation.error).slice(0, 240)}). Nothing submitted; same attestation completes after readiness. Delayed, not lost.</> });
-  if (activation) rows.push({ step: "4 · Sponsored activation + trustline", body: <><a href={stellarTx(activation)} target="_blank" rel="noreferrer">Stellar explorer</a> · <span className="mono">{activation}</span></> });
-  if (mint) rows.push({ step: "5 · mint_and_forward (same nonce)", body: <><a href={stellarTx(mint)} target="_blank" rel="noreferrer">Stellar explorer</a> · <span className="mono">{mint}</span></> });
-  if (recipient) rows.push({ step: "6 · Recipient now", body: <><a href={stellarAcct(recipient)} target="_blank" rel="noreferrer">Account on explorer</a> · <span className="mono">{recipient}</span>{readiness ? <> · {String(readiness.headline)}{readiness.usdcBalance !== undefined ? <> USDC balance: {String(readiness.usdcBalance)}.</> : null}</> : null}</> });
+  const steps: Step[] = [];
+  if (burn) steps.push({
+    title: "Burn on Base", state: "done", stateLabel: "On Basescan",
+    body: <>
+      <p><HashChip value={burn} href={baseTx(burn)} linkLabel="Basescan ↗" /></p>
+      {decoded ? <p><strong>{String(decoded.amountUsdc)} USDC</strong> · Base (domain 6) → Stellar (domain 27)</p> : null}
+    </>,
+  });
+  if (arrival) steps.push({
+    title: "Circle attestation (Iris)",
+    state: decoded ? "done" : "wait",
+    stateLabel: decoded ? "Attested" : "Waiting",
+    body: <>
+      <p>Status: <strong>{String(arrival.status)}</strong>
+        {decoded ? <> · expirationBlock {String(decoded.expirationBlock)}{decoded.expirationBlock === "0" ? " (Standard — never expires)" : ""}</> : null}
+      </p>
+      {decoded ? <p>Nonce <HashChip value={String(decoded.nonce)} /></p> : null}
+    </>,
+  });
+  if (simulation) steps.push({
+    title: "Before-state simulation",
+    state: simulation.ok ? "done" : "wait",
+    stateLabel: simulation.ok ? "Would succeed" : "Cannot land yet",
+    body: simulation.ok
+      ? <p>mint_and_forward simulation succeeds against current mainnet state.</p>
+      : <p>mint_and_forward simulation fails against current state ({String(simulation.error).slice(0, 240)}). Nothing submitted; same attestation completes after readiness. Delayed, not lost.</p>,
+  });
+  if (activation) steps.push({
+    title: "Sponsored activation + trustline", state: "done", stateLabel: "On Stellar",
+    body: <p><HashChip value={activation} href={stellarTx(activation)} linkLabel="Stellar explorer ↗" /></p>,
+  });
+  if (mint) steps.push({
+    title: "mint_and_forward (same nonce)", state: "done", stateLabel: "Landed",
+    body: <p><HashChip value={mint} href={stellarTx(mint)} linkLabel="Stellar explorer ↗" /></p>,
+  });
+  if (recipient) steps.push({
+    title: "Recipient now",
+    state: readiness?.ready ? "done" : "info",
+    stateLabel: recipientView ? recipientView.chip : "Account",
+    body: <>
+      <p><HashChip value={recipient} href={stellarAcct(recipient)} linkLabel="Account on explorer ↗" /></p>
+      {readiness ? <p>{String(readiness.headline)}
+        {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance&nbsp;{String(readiness.usdcBalance)}</span></> : null}
+      </p> : null}
+    </>,
+  });
 
+  const landed = Boolean(mint);
   return (
     <main>
-      <section className="hero">
-        <span className="pill">Receipt · Stellar mainnet</span>
-        <h1>Arrival receipt</h1>
-        <p className="muted">Every step links to a public explorer. Judges: this page plus the homepage checker is the whole verification path — no wallet, no funds, no setup.</p>
+      <section className="hero" style={{ paddingBottom: 0 }}>
+        <div>
+          <span className="eyebrow">Receipt · Stellar mainnet</span>
+          <h1>{landed ? "Landed. Here is the proof." : "Arrival receipt"}</h1>
+          <p className="lede">
+            Every step links to a public explorer. Judges: this page plus the homepage checker is
+            the whole verification path — no wallet, no funds, no setup.
+          </p>
+          <div className="trust-row">
+            <span className="trust-chip"><b>{steps.length}</b>&nbsp;proof steps</span>
+            <span className="trust-chip"><b>✓</b> Explorer-linked</span>
+            <span className="trust-chip"><b>✓</b> No wallet needed</span>
+          </div>
+        </div>
       </section>
+
       <section className="card">
-        {error && <div className="verdict bad"><b>Lookup failed</b><p>{error}</p></div>}
-        {rows.length === 0 && !error && <p>No receipt parameters yet. Run a check or an arrival on the <a href="/">homepage</a>, then open the receipt link it gives you. A completed run fills burn, activation, and mint hashes here.</p>}
-        <table><tbody>
-          {rows.map((r) => <tr key={r.step}><th style={{ whiteSpace: "nowrap" }}>{r.step}</th><td>{r.body}</td></tr>)}
-        </tbody></table>
-        <p className="small muted">Honest note: there is no “refusal hash.” A mint attempted too early reverts safely by protocol design; manufacturing a failed transaction would prove nothing about ArriveSafe. The counterfactual is step 3 (simulation against the unready state) against step 5 (same nonce, landed).</p>
-        <p><a href="/">← Back to ArriveSafe</a></p>
+        {loading && <Busy text="Reading mainnet state for this receipt…" />}
+        {error && (
+          <Verdict tone="bad" chip="Lookup failed" title="Could not read this receipt">
+            <p>{error}</p>
+          </Verdict>
+        )}
+        {steps.length === 0 && !error && !loading && (
+          <div className="empty-state">
+            <div className="big" aria-hidden="true">🧾</div>
+            <h2>No receipt yet</h2>
+            <p className="muted">
+              Run a check or an arrival on the homepage, then open the receipt link it gives you.
+              A completed run fills burn, activation, and mint hashes here.
+            </p>
+            <div className="btn-row" style={{ justifyContent: "center" }}>
+              <a className="btn-primary btn-link" href="/#ready">Check an address</a>
+              <a className="btn-link secondary" href="/#complete">Complete an arrival</a>
+            </div>
+          </div>
+        )}
+        {steps.length > 0 && (
+          <ol className="timeline">
+            {steps.map((s, i) => (
+              <li key={s.title}>
+                <span className={`t-node ${s.state === "done" ? "" : s.state}`} aria-hidden="true">
+                  {s.state === "done" ? "✓" : i + 1}
+                </span>
+                <div className="t-body">
+                  <h3>{s.title}<span className={`t-state ${s.state}`}>{s.stateLabel}</span></h3>
+                  {s.body}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="sim-note">
+          <span aria-hidden="true">◐</span>
+          <span>
+            Honest note: there is no “refusal hash.” A mint attempted too early reverts safely by
+            protocol design; manufacturing a failed transaction would prove nothing about
+            ArriveSafe. The counterfactual is the before-state simulation against the mint on the
+            same nonce, landed.
+          </span>
+        </p>
+        <div className="btn-row">
+          <a className="btn-link secondary" href="/">← Back to ArriveSafe</a>
+        </div>
       </section>
     </main>
   );
 }
 export default function Page() {
-  return <Suspense fallback={<main><p>Loading receipt…</p></main>}><Receipt /></Suspense>;
+  return <Suspense fallback={<main><p className="busy"><span className="spinner dark" aria-hidden="true" />Loading receipt…</p></main>}><Receipt /></Suspense>;
 }
