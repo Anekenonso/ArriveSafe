@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { burnParameters } from "@/lib/cctp";
 import { DEMO_ARRIVAL_USDC, NETWORK_PASSPHRASE } from "@/lib/constants";
+import { Busy, CopyButton, HashChip, PasteButton, Verdict, baseTx, readinessChip, stellarTx } from "./ui";
 
 type Json = Record<string, unknown> & { error?: string };
 async function api(path: string, init?: RequestInit): Promise<Json> {
@@ -10,14 +11,38 @@ async function api(path: string, init?: RequestInit): Promise<Json> {
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
-const stellarTx = (h: string) => `https://stellar.expert/explorer/public/tx/${h}`;
-const baseTx = (h: string) => `https://basescan.org/tx/${h}`;
 
-function Verdict({ tone, title, children }: { tone: string; title: string; children?: React.ReactNode }) {
+/* Inline shape hints only — the server stays the authority on validity. */
+const looksLikeG = (v: string) => /^G[A-Z2-7]{55}$/.test(v.trim());
+const looksLikeBurn = (v: string) => /^0x[0-9a-fA-F]{64}$/.test(v.trim());
+
+function Journey() {
+  const rows = [
+    { cls: "done", mark: "✓", state: "Done", title: "Burn on Base", sub: "USDC leaves Base via Circle CCTP" },
+    { cls: "done", mark: "✓", state: "Attested", title: "Circle attestation", sub: "Standard route — never expires" },
+    { cls: "wait", mark: "!", state: "Stuck here", title: "Address cannot receive", sub: "Not activated, no USDC trustline, no XLM" },
+    { cls: "", mark: "4", state: "Landed", title: "USDC lands on Stellar", sub: "ArriveSafe sponsors readiness, relays the mint" },
+  ];
   return (
-    <div className={`verdict ${tone}`} role="status">
-      <b>{title}</b>
-      {children}
+    <div className="journey" aria-label="How an arrival gets stuck, and how ArriveSafe lands it">
+      <div className="journey-head">
+        <span className="t">One arrival, end to end</span>
+        <span className="amount-chip">Base → Stellar</span>
+      </div>
+      <ol>
+        {rows.map((r) => (
+          <li key={r.title}>
+            <span className={`j-dot ${r.cls}`} aria-hidden="true">{r.mark}</span>
+            <span className="j-body"><b>{r.title}</b><span>{r.sub}</span></span>
+            <span className={`j-state ${r.cls === "wait" ? "wait" : "done"}`}>{r.state}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="journey-foot">
+        Straight talk: a correctly-addressed arrival waiting on an unready address is{" "}
+        <strong>delayed, not lost</strong>. The mint simply cannot land yet — ArriveSafe readies
+        the address and completes it.
+      </p>
     </div>
   );
 }
@@ -142,120 +167,227 @@ export default function Home() {
     burnHash.trim() || activationHash || mintHash
       ? `/receipt?burn=${encodeURIComponent(burnHash.trim())}&activation=${activationHash}&mint=${mintHash}&address=${encodeURIComponent(address.trim())}`
       : "";
+  const readinessView = readiness ? readinessChip(String(readiness.state || ""), Boolean(readiness.ready)) : null;
+  const arrivalView = arrivalReadiness
+    ? readinessChip(String(arrivalReadiness.state || ""), Boolean(arrivalReadiness.ready))
+    : null;
+  const addrHint = address.trim()
+    ? looksLikeG(address)
+      ? { cls: "ok", text: "Looks like a Stellar G… address. Check it live — no wallet needed." }
+      : { cls: "warn", text: `A Stellar address is 56 characters starting with G — this is ${address.trim().length}. You can still check; mainnet gives the verdict.` }
+    : null;
+  const burnHint = burnHash.trim()
+    ? looksLikeBurn(burnHash)
+      ? { cls: "ok", text: "Looks like a Base transaction hash." }
+      : { cls: "warn", text: "A Base burn hash is 0x plus 64 hex characters. You can still check; Circle gives the verdict." }
+    : null;
 
   return (
     <main>
       <section className="hero">
-        <span className="pill">Stellar mainnet · Base → Stellar USDC</span>
-        <h1>First USDC, landed.</h1>
-        <p>
-          MetaMask now gives every account a Stellar address. That address cannot receive USDC
-          until it is activated and opens a USDC trustline — and Circle does not relay CCTP mints
-          to Stellar for you.
-        </p>
-        <p>
-          <strong>ArriveSafe readies the address and completes the arrival.</strong> Sponsored
-          activation + trustline, one signature from the recipient, no XLM hunt. Then we submit
-          the mint so the bridged USDC actually lands.
-        </p>
-        <p className="muted small">
-          Straight talk: correctly-addressed bridged USDC waiting on an unready address is{" "}
-          <strong>delayed, not lost</strong> — the mint simply cannot land yet, and the same
-          attestation can be completed later. ArriveSafe does that completion. What nobody can
-          fix is a burn with the wrong recipient parameters; section 3 stops you making one.
-        </p>
+        <div>
+          <span className="eyebrow">Base → Stellar USDC · CCTP</span>
+          <h1>Your first USDC to Stellar is stuck before it starts.</h1>
+          <p className="lede">
+            MetaMask now gives every account a Stellar address — but that address{" "}
+            <strong>cannot receive USDC</strong> until it is activated and opens a trustline, and{" "}
+            <strong>Circle does not relay the mint to Stellar for you.</strong>
+          </p>
+          <p className="lede">
+            <strong>ArriveSafe lands it.</strong> We sponsor the activation and trustline, the
+            recipient signs once and needs no XLM, then we complete the mint.
+          </p>
+          <div className="hero-ctas">
+            <a className="btn-primary btn-link" href="#ready">
+              Check my address — free, no wallet
+            </a>
+            <a className="btn-link secondary" href="#complete">
+              I already burned on Base
+            </a>
+          </div>
+          <div className="trust-row" aria-label="What ArriveSafe does and does not do">
+            <span className="trust-chip"><b>✓</b> Mainnet only</span>
+            <span className="trust-chip"><b>✓</b> No custody</span>
+            <span className="trust-chip"><b>✓</b> One recipient signature</span>
+            <span className="trust-chip"><b>✓</b> Sponsored reserves</span>
+            <span className="trust-chip"><b>✓</b> Every step on an explorer</span>
+          </div>
+        </div>
+        <Journey />
       </section>
 
+      <nav className="steps-strip" aria-label="The three flows">
+        <a className="step-link" href="#ready">
+          <span className="step-num">1</span>
+          <span><b>Ready my address</b><span>Check live, then sponsored activation + trustline.</span></span>
+        </a>
+        <a className="step-link" href="#complete">
+          <span className="step-num">2</span>
+          <span><b>Complete my arrival</b><span>Paste a Base burn hash, land the mint.</span></span>
+        </a>
+        <a className="step-link" href="#params">
+          <span className="step-num">3</span>
+          <span><b>Before you burn</b><span>Exact parameters — the one unrescuable mistake, prevented.</span></span>
+        </a>
+      </nav>
+
       <section className="card" id="ready">
-        <h2>1 · Ready my address</h2>
-        <p className="muted">Paste a G… Stellar address to check it live on mainnet. No wallet needed to check.</p>
+        <div className="card-head">
+          <span className="step-num">1</span>
+          <div>
+            <span className="kicker">Start here</span>
+            <h2>Ready my address</h2>
+            <p>Paste a G… Stellar address to check it live on mainnet. No wallet needed to check. If it cannot receive USDC yet, we sponsor the fix — one MetaMask signature from the recipient, no XLM hunt.</p>
+          </div>
+        </div>
         <label htmlFor="addr">Stellar address (G…)</label>
-        <input id="addr" placeholder="G…" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />
-        <button onClick={() => checkAddress()} disabled={Boolean(busyA) || !address.trim()}>Check readiness</button>{" "}
-        <button className="secondary" onClick={async () => { try { const a = await connectMetaMask(); await checkAddress(a); } catch (e) { setReadiness({ state: "error", headline: "MetaMask connect failed", detail: (e as Error).message }); } }} disabled={Boolean(busyA)}>
-          Connect MetaMask instead
-        </button>
-        {busyA && <p className="muted" role="status">{busyA}</p>}
-        {readiness && (
-          <Verdict tone={readiness.ready ? "ok" : readiness.state === "error" ? "bad" : "warn"} title={String(readiness.headline || "")}>
+        <div className="field">
+          <input id="addr" placeholder="G…" value={address} onChange={(e) => setAddress(e.target.value)}
+            autoComplete="off" autoCapitalize="characters" spellCheck={false}
+            aria-invalid={address.trim() ? !looksLikeG(address) : undefined} aria-describedby={addrHint ? "addr-hint" : undefined} />
+          <PasteButton onPaste={setAddress} />
+        </div>
+        {addrHint && <p id="addr-hint" className={`hint ${addrHint.cls}`}>{addrHint.text}</p>}
+        <div className="btn-row">
+          <button className="primary" onClick={() => checkAddress()} disabled={Boolean(busyA) || !address.trim()}>
+            {busyA ? <><span className="spinner" aria-hidden="true" />Working…</> : "Check readiness"}
+          </button>
+          <button className="secondary" onClick={async () => { try { const a = await connectMetaMask(); await checkAddress(a); } catch (e) { setReadiness({ state: "error", headline: "MetaMask connect failed", detail: (e as Error).message }); } }} disabled={Boolean(busyA)}>
+            Connect MetaMask instead
+          </button>
+        </div>
+        {busyA && <Busy text={busyA} />}
+        {readiness && readinessView && (
+          <Verdict
+            tone={readinessView.tone}
+            chip={readinessView.chip}
+            title={String(readiness.headline || "")}
+            action={
+              !readiness.ready && readiness.state !== "error" ? (
+                <>
+                  <div className="btn-row">
+                    <button className="primary" onClick={readyMyAddress} disabled={Boolean(busyA)}>
+                      Ready it for me — one MetaMask signature, sponsored
+                    </button>
+                  </div>
+                  <p className="small">
+                    The recipient must sign: nobody can ready someone else&apos;s address silently.
+                    ArriveSafe locks 1.5 XLM of reserves (1 XLM activation + 0.5 XLM trustline).
+                    You keep full control of the account.
+                  </p>
+                  <button className="ghost" onClick={fallback} disabled={Boolean(busyA)}>
+                    MetaMask would not sign? Use fallback — sponsor funds 1.6 XLM, then you sign the trustline
+                  </button>
+                </>
+              ) : readiness.ready ? (
+                <p className="small" style={{ margin: 0 }}>
+                  Next: <a href="#params">generate exact burn parameters</a> or{" "}
+                  <a href="#complete">complete an arrival</a> headed here.
+                </p>
+              ) : undefined
+            }
+          >
             <p>{String(readiness.detail || "")}</p>
-            {readiness.usdcBalance !== undefined && <p className="small">USDC balance: <span className="mono">{String(readiness.usdcBalance)}</span></p>}
+            {readiness.usdcBalance !== undefined && (
+              <span className="balance-pill">USDC balance&nbsp;{String(readiness.usdcBalance)}</span>
+            )}
           </Verdict>
         )}
-        {readiness && !readiness.ready && readiness.state !== "error" && (
-          <>
-            <button onClick={readyMyAddress} disabled={Boolean(busyA)}>
-              Ready it for me — one MetaMask signature, sponsored
-            </button>
-            <p className="small muted">
-              The recipient must sign: nobody can ready someone else&apos;s address silently.
-              ArriveSafe locks 1.5 XLM of reserves (1 XLM activation + 0.5 XLM trustline).
-              You keep full control of the account.
-            </p>
-            <button className="secondary" onClick={fallback} disabled={Boolean(busyA)}>
-              MetaMask would not sign? Use fallback (sponsor funds 1.6 XLM, then you sign the trustline)
-            </button>
-          </>
-        )}
         {activationHash && (
-          <Verdict tone="ok" title="Activation landed on Stellar mainnet.">
-            <p className="small"><a href={stellarTx(activationHash)} target="_blank" rel="noreferrer">View transaction</a> · <span className="mono">{activationHash}</span></p>
+          <Verdict tone="ok" chip="Landed on mainnet" title="Activation landed on Stellar mainnet.">
+            <p><HashChip value={activationHash} href={stellarTx(activationHash)} linkLabel="View transaction ↗" /></p>
           </Verdict>
         )}
       </section>
 
       <section className="card" id="complete">
-        <h2>2 · Complete my arrival</h2>
-        <p className="muted">
-          Already burned USDC on Base toward Stellar? Paste the Base burn transaction hash.
-          We fetch Circle&apos;s attestation, decode exactly where it is headed, check the
-          recipient, and relay the mint once the address is ready.
-        </p>
+        <div className="card-head">
+          <span className="step-num">2</span>
+          <div>
+            <span className="kicker">Already burned?</span>
+            <h2>Complete my arrival</h2>
+            <p>Paste the Base burn transaction hash. We fetch Circle&apos;s attestation, decode exactly where it is headed, check the recipient, and relay the mint once the address is ready.</p>
+          </div>
+        </div>
         <label htmlFor="burn">Base burn transaction hash</label>
-        <input id="burn" placeholder="0x…" value={burnHash} onChange={(e) => setBurnHash(e.target.value)} autoComplete="off" />
-        <button onClick={checkArrival} disabled={Boolean(busyB) || !burnHash.trim()}>Check this arrival</button>
-        {busyB && <p className="muted" role="status">{busyB}</p>}
-        {arrival?.error ? <Verdict tone="bad" title="Could not read that arrival"><p>{String(arrival.error)}</p></Verdict> : null}
+        <div className="field">
+          <input id="burn" placeholder="0x…" value={burnHash} onChange={(e) => setBurnHash(e.target.value)}
+            autoComplete="off" spellCheck={false}
+            aria-invalid={burnHash.trim() ? !looksLikeBurn(burnHash) : undefined} aria-describedby={burnHint ? "burn-hint" : undefined} />
+          <PasteButton onPaste={setBurnHash} />
+        </div>
+        {burnHint && <p id="burn-hint" className={`hint ${burnHint.cls}`}>{burnHint.text}</p>}
+        <div className="btn-row">
+          <button className="primary" onClick={checkArrival} disabled={Boolean(busyB) || !burnHash.trim()}>
+            {busyB ? <><span className="spinner" aria-hidden="true" />Working…</> : "Check this arrival"}
+          </button>
+        </div>
+        {busyB && <Busy text={busyB} />}
+        {arrival?.error ? (
+          <Verdict tone="bad" chip="Could not read it" title="Could not read that arrival">
+            <p>{String(arrival.error)}</p>
+          </Verdict>
+        ) : null}
         {decoded && (
           <>
-            <table>
-              <tbody>
-                <tr><th>Amount</th><td>{String(decoded.amountUsdc)} USDC (Base → Stellar)</td></tr>
-                <tr><th>Recipient</th><td className="mono">{String(decoded.forwardRecipient || "—")}</td></tr>
-                <tr><th>Attestation</th><td>{String(arrival?.status)}{decoded.expirationBlock === "0" ? " · never expires (Standard)" : ` · expires at block ${String(decoded.expirationBlock)}`}</td></tr>
-                <tr><th>Nonce</th><td className="mono">{String(decoded.nonce)}</td></tr>
-                <tr><th>Burn</th><td><a href={baseTx(burnHash.trim())} target="_blank" rel="noreferrer">View on Basescan</a></td></tr>
-              </tbody>
-            </table>
+            <dl className="kv">
+              <div><dt>Amount</dt><dd><strong>{String(decoded.amountUsdc)} USDC</strong> · Base → Stellar</dd></div>
+              <div><dt>Recipient</dt><dd>{decoded.forwardRecipient ? <HashChip value={String(decoded.forwardRecipient)} /> : "—"}</dd></div>
+              <div><dt>Attestation</dt><dd>{String(arrival?.status)}{decoded.expirationBlock === "0" ? " · never expires (Standard)" : ` · expires at block ${String(decoded.expirationBlock)}`}</dd></div>
+              <div><dt>Nonce</dt><dd><HashChip value={String(decoded.nonce)} /></dd></div>
+              <div><dt>Burn</dt><dd><HashChip value={burnHash.trim()} href={baseTx(burnHash.trim())} linkLabel="Basescan ↗" /></dd></div>
+            </dl>
             {decoded.paramsOk ? (
-              <Verdict tone="ok" title="Burn parameters are correct.">
+              <Verdict tone="ok" chip="Parameters correct" title="Burn parameters are correct.">
                 <p>mintRecipient and destinationCaller both name Circle&apos;s CctpForwarder, and the hook carries the recipient above. This arrival can be completed.</p>
               </Verdict>
             ) : (
-              <Verdict tone="bad" title="This burn cannot be completed — by anyone.">
+              <Verdict tone="bad" chip="Cannot be completed" title="This burn cannot be completed — by anyone.">
                 {(decoded.paramProblems as string[]).map((p, i) => <p key={i}>{p}</p>)}
                 <p>Wrong-parameter burns are the one permanent-loss case in CCTP. There is no refund, cancel, or rescue. Section 3 exists so the next burn is right.</p>
               </Verdict>
             )}
-            {arrivalReadiness && (
-              <Verdict tone={arrivalReadiness.ready ? "ok" : "warn"} title={String(arrivalReadiness.headline)}>
+            {arrivalReadiness && arrivalView && (
+              <Verdict
+                tone={arrivalView.tone}
+                chip={`Recipient · ${arrivalView.chip}`}
+                title={String(arrivalReadiness.headline)}
+                action={!arrivalReadiness.ready ? (
+                  <p className="small" style={{ margin: 0 }}>
+                    <a href="#ready">Ready this address in section 1</a> — sponsorship is bound to
+                    this verified burn — then come back and complete the mint.
+                  </p>
+                ) : undefined}
+              >
                 <p>{String(arrivalReadiness.detail)}</p>
-                {!arrivalReadiness.ready && <p>Use section 1 with this address — sponsorship is bound to this verified burn — then come back and complete the mint.</p>}
               </Verdict>
             )}
             {simulation && (
-              <p className="small muted">
-                Mint simulation against current mainnet state:{" "}
-                {simulation.ok ? "would succeed now." : `would fail (${String(simulation.error).slice(0, 220)}). Nothing was submitted; the same attestation stays usable after readiness.`}
+              <p className="sim-note">
+                <span aria-hidden="true">{simulation.ok ? "✓" : "◐"}</span>
+                <span>
+                  Mint simulation against current mainnet state:{" "}
+                  {simulation.ok
+                    ? "would succeed now."
+                    : `would fail (${String(simulation.error).slice(0, 220)}). Nothing was submitted; the same attestation stays usable after readiness.`}
+                </span>
               </p>
             )}
             {Boolean(decoded.paramsOk) && arrivalReadiness?.ready && !mintHash && (
-              <button onClick={completeMint} disabled={Boolean(busyB)}>Complete the mint — land the USDC</button>
+              <div className="btn-row">
+                <button className="primary" onClick={completeMint} disabled={Boolean(busyB)}>
+                  {busyB ? <><span className="spinner" aria-hidden="true" />Relaying…</> : "Complete the mint — land the USDC"}
+                </button>
+              </div>
             )}
-            {arrival?.mintError ? <Verdict tone="bad" title="Mint not submitted"><p>{String(arrival.mintError)}</p></Verdict> : null}
+            {arrival?.mintError ? (
+              <Verdict tone="bad" chip="Not submitted" title="Mint not submitted">
+                <p>{String(arrival.mintError)}</p>
+              </Verdict>
+            ) : null}
             {mintHash && (
-              <Verdict tone="ok" title="USDC landed.">
-                <p className="small"><a href={stellarTx(mintHash)} target="_blank" rel="noreferrer">View mint transaction</a> · <span className="mono">{mintHash}</span></p>
+              <Verdict tone="ok" chip="Landed" title="USDC landed.">
+                <p><HashChip value={mintHash} href={stellarTx(mintHash)} linkLabel="View mint transaction ↗" /></p>
               </Verdict>
             )}
           </>
@@ -263,28 +395,46 @@ export default function Home() {
       </section>
 
       <section className="card" id="params">
-        <h2>3 · Before you burn: exact parameters</h2>
-        <p className="muted">
-          The only unrescuable mistake is burning with the wrong parameters. Generate the exact{" "}
-          <span className="mono">depositForBurnWithHook</span> call for Base → Stellar here and
-          check every field before signing. Standard transfer, {DEMO_ARRIVAL_USDC} USDC demo size
-          by default.
-        </p>
+        <div className="card-head">
+          <span className="step-num">3</span>
+          <div>
+            <span className="kicker">Before you burn</span>
+            <h2>Exact burn parameters</h2>
+            <p>
+              The only unrescuable mistake is burning with the wrong parameters. Generate the exact{" "}
+              <span className="mono">depositForBurnWithHook</span> call for Base → Stellar here and
+              check every field before signing. Standard transfer, {DEMO_ARRIVAL_USDC} USDC demo
+              size by default.
+            </p>
+          </div>
+        </div>
         <label htmlFor="paddr">Recipient Stellar address (G…)</label>
-        <input id="paddr" placeholder="G…" value={paramAddress} onChange={(e) => setParamAddress(e.target.value)} autoComplete="off" />
+        <div className="field">
+          <input id="paddr" placeholder="G…" value={paramAddress} onChange={(e) => setParamAddress(e.target.value)}
+            autoComplete="off" autoCapitalize="characters" spellCheck={false}
+            aria-invalid={paramAddress.trim() ? !looksLikeG(paramAddress) : undefined} />
+          <PasteButton onPaste={setParamAddress} />
+        </div>
+        {paramAddress.trim() && !looksLikeG(paramAddress) && (
+          <p className="hint warn">Needs a valid 56-character G… address before parameters can be generated.</p>
+        )}
         <label htmlFor="pamt">Amount (USDC)</label>
         <input id="pamt" inputMode="decimal" value={paramAmount} onChange={(e) => setParamAmount(e.target.value)} />
-        <button
-          onClick={() => {
-            const addr = paramAddress.trim();
-            if (!addr.startsWith("G") || addr.length !== 56) { setParams("Enter a valid 56-character G… recipient address first."); return; }
-            setParams(JSON.stringify(burnParameters(addr, paramAmount || "0"), null, 2));
-          }}
-        >
-          Generate burn parameters
-        </button>
-        {params && <pre>{params}</pre>}
-        <ol className="steps small">
+        <div className="btn-row">
+          <button
+            className="primary"
+            onClick={() => {
+              const addr = paramAddress.trim();
+              if (!addr.startsWith("G") || addr.length !== 56) { setParams("Enter a valid 56-character G… recipient address first."); return; }
+              setParams(JSON.stringify(burnParameters(addr, paramAmount || "0"), null, 2));
+            }}
+          >
+            Generate burn parameters
+          </button>
+          {params.startsWith("{") && <CopyButton text={params} label="Copy parameters JSON" />}
+        </div>
+        {params && (params.startsWith("{") ? <pre>{params}</pre> : <p className="hint warn" role="alert">{params}</p>)}
+        <ol className="mini">
           <li>Ready the recipient first (section 1), or accept the arrival waits until you do.</li>
           <li>Approve USDC to the TokenMessenger, then call depositForBurnWithHook with exactly these arguments. You also need a little ETH on Base for gas.</li>
           <li>Wait roughly 15–19 minutes for Circle&apos;s Standard attestation. It never expires.</li>
@@ -293,39 +443,46 @@ export default function Home() {
       </section>
 
       {receiptHref && (
-        <section className="card">
-          <h2>Receipt</h2>
-          <p>One page with the whole chain: burn → attestation → before-state → activation → mint → balance.</p>
-          <p><a href={receiptHref}>Open the receipt page</a></p>
+        <section className="receipt-cta">
+          <div>
+            <h2>Your receipt</h2>
+            <p>One page with the whole chain: burn → attestation → before-state → activation → mint → balance. Every step links to a public explorer.</p>
+          </div>
+          <a href={receiptHref}>Open the receipt →</a>
         </section>
       )}
 
-      <section className="card">
-        <h2>Honest limits</h2>
-        <ul>
-          <li><strong>Delayed, never lost</strong> — for a correctly-addressed burn. The mint reverts atomically until the recipient is ready; the same attestation completes later. We do not claim to save funds from loss.</li>
-          <li><strong>Wrong-parameter burns are unrescuable</strong> — by us or anyone. Prevention (section 3) is the only control.</li>
-          <li><strong>The recipient signs once.</strong> Nobody can ready a stranger&apos;s address silently; self-bridge or a cooperative recipient only.</li>
-          <li><strong>CCTP burns only.</strong> A MetaMask in-app swap may route through a solver, not CCTP — then there is no attestation to complete. MetaMask here is the address and the signer.</li>
-          <li><strong>G… accounts only</strong> in v1. Contract recipients do not need us; muxed is refused, not guessed.</li>
-          <li><strong>No custody.</strong> The mint pays forwarder → recipient atomically. ArriveSafe only sponsors reserves and relays.</li>
-          <li>Sponsorship is capped: bound to a verified burn where one exists, once per address, daily cap, isolated sponsor float.</li>
-        </ul>
-        <h2>Who else is nearby</h2>
-        <p className="small">
-          Xebra and LI.FI bridge via CCTP but refuse unready recipients instead of readying them.
-          Veil and Klyro sponsor accounts inside their own wallets. Ferryline is integrator
-          infrastructure (pre-alpha). SODAX sponsored activation is gated B2B. Soroswap checks
-          readiness and refuses. ArriveSafe&apos;s seam: ready an arbitrary MetaMask G… address
-          and complete its CCTP arrival in one consumer flow, with no new wallet to adopt.
-        </p>
-      </section>
+      <details className="fold">
+        <summary>
+          <span>Honest limits<span className="sub">Delayed, never lost — and the one mistake nobody can undo. Read before you rely on us.</span></span>
+        </summary>
+        <div className="fold-body">
+          <ul>
+            <li><strong>Delayed, never lost</strong> — for a correctly-addressed burn. The mint reverts atomically until the recipient is ready; the same attestation completes later. We do not claim to save funds from loss.</li>
+            <li><strong>Wrong-parameter burns are unrescuable</strong> — by us or anyone. Prevention (section 3) is the only control.</li>
+            <li><strong>The recipient signs once.</strong> Nobody can ready a stranger&apos;s address silently; self-bridge or a cooperative recipient only.</li>
+            <li><strong>CCTP burns only.</strong> A MetaMask in-app swap may route through a solver, not CCTP — then there is no attestation to complete. MetaMask here is the address and the signer.</li>
+            <li><strong>G… accounts only</strong> in v1. Contract recipients do not need us; muxed is refused, not guessed.</li>
+            <li><strong>No custody.</strong> The mint pays forwarder → recipient atomically. ArriveSafe only sponsors reserves and relays.</li>
+            <li>Sponsorship is capped: bound to a verified burn where one exists, once per address, daily cap, isolated sponsor float.</li>
+          </ul>
+        </div>
+      </details>
 
-      <footer>
-        ArriveSafe · Stellar mainnet only · Built for Stellar Hacks: Full Orbit.
-        Evidence for the gap is institutional (Circle and MetaMask documentation, SDF gap list) —
-        we claim no user complaints and no victims.
-      </footer>
+      <details className="fold">
+        <summary>
+          <span>Who else is nearby<span className="sub">Others refuse unready recipients or ready accounts inside their own wallets. Our seam is narrower, and named.</span></span>
+        </summary>
+        <div className="fold-body">
+          <p>
+            Xebra and LI.FI bridge via CCTP but refuse unready recipients instead of readying them.
+            Veil and Klyro sponsor accounts inside their own wallets. Ferryline is integrator
+            infrastructure (pre-alpha). SODAX sponsored activation is gated B2B. Soroswap checks
+            readiness and refuses. ArriveSafe&apos;s seam: ready an arbitrary MetaMask G… address
+            and complete its CCTP arrival in one consumer flow, with no new wallet to adopt.
+          </p>
+        </div>
+      </details>
     </main>
   );
 }

@@ -223,3 +223,7 @@ footer.site-footer{border-top:1px solid var(--line);margin-top:44px}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+.btn-link{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:15px 24px;
+  border-radius:14px;font-weight:800;text-decoration:none;font-size:1rem}
+.btn-link.secondary{background:#fff;border:1.5px solid var(--line-strong);color:var(--green-deep)}
+.btn-link.secondary:hover{border-color:var(--green);background:var(--green-soft)}
