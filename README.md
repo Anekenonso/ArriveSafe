@@ -1,0 +1,208 @@
+# ArriveSafe — first USDC, landed
+
+MetaMask gave every account a Stellar address that cannot receive USDC yet.
+ArriveSafe readies that address — sponsored activation + Circle USDC trustline,
+one signature from the recipient, no XLM hunt — and then completes the bridged
+USDC arrival by relaying Circle's CCTP `mint_and_forward` on Stellar mainnet,
+because Circle's Forwarding Service does not deliver to Stellar.
+
+**Live app:** _add Vercel URL after first deploy_
+**Demo:** _add 90-second mainnet recording link_
+
+## Judges start here (no wallet, no funds, ≤4 clicks)
+
+1. Open the live app. Paste any `G…` address in **1 · Ready my address** — the
+   verdict is read live from Stellar mainnet (Horizon).
+2. Paste a Base CCTP burn hash in **2 · Complete my arrival** — attestation,
+   decoded recipient/amount, parameter verdict, and a mint simulation against
+   current mainnet state.
+3. Section **3** generates the exact `depositForBurnWithHook` parameters for
+   Base → Stellar so the one unrescuable mistake never gets made.
+4. The **receipt page** chains burn → attestation → before-state simulation →
+   activation hash → mint hash (same nonce) → recipient balance, each linking
+   to a public explorer.
+
+## The receipt
+
+_Mainnet proof run lands 25 Dec 2026 with a recipient person. Hashes go here
+the moment they exist — nothing in this section is claimed before then._
+
+| Step | Hash |
+| --- | --- |
+| Base burn (4 USDC, Standard) | _pending_ |
+| Iris attestation (nonce, expirationBlock 0) | _pending_ |
+| Before-state: Horizon 404/no trustline + mint simulation failure | _pending_ |
+| Sponsored activation + trustline (one recipient signature) | _pending_ |
+| `mint_and_forward`, same nonce | _pending_ |
+| Recipient USDC balance after | _pending_ |
+
+There is deliberately no "refusal hash": a mint attempted too early reverts
+safely by protocol design, and manufacturing a failed transaction would prove
+nothing about ArriveSafe. The counterfactual is simulation-against-unready
+versus same-nonce-landed.
+
+## How it works
+
+Plain version: a fresh MetaMask Stellar address is a name with no account
+behind it. USDC bridged to it cannot land until someone activates the account
+(1 XLM reserve) and opens a USDC trustline (0.5 XLM reserve). ArriveSafe's
+sponsor locks those 1.5 XLM of reserves in a CAP-33 sponsored transaction;
+the recipient co-signs once in MetaMask (SEP-43 via
+`@metamask/connect-stellar`, mainnet-only) and keeps full control. If MetaMask
+will not sign the sandwich, the fallback funds 1.6 XLM and the recipient signs
+a plain trustline. Then ArriveSafe relays `mint_and_forward(message,
+attestation)` on Circle's `CctpForwarder` — simulation first, server-side
+re-verification of the burn, idempotent by nonce.
+
+Mechanism, for the technical reader:
+
+- **Readiness diagnosis** distinguishes not-activated / no trustline /
+  wrong-issuer trustline / limit too low / unauthorized / ready, read live
+  from Horizon mainnet. Only Circle's issuer
+  (`GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`) counts as ready.
+- **Arrival decoding** parses the raw CCTP message bytes (Iris returns Stellar
+  address fields as `null`): domains, nonce, `mintRecipient`,
+  `destinationCaller`, amount (6-decimal subunits), `expirationBlock`, and the
+  forwarder hook's `forwardRecipient` strkey. Parameters are verified before
+  anything is sponsored or relayed.
+- **Burn-parameter guard** emits exact `depositForBurnWithHook` arguments:
+  Base domain 6 → Stellar domain 27, `mintRecipient` = `destinationCaller` =
+  raw 32-byte id of `CctpForwarder`
+  (`CBZL2IH7F6BIDAA3WBNXYKIXSATJGMSW7K5P5MJ6STX5RXN47TZJDF5T`), hook =
+  24 zero magic bytes ‖ u32 version 0 ‖ u32 length ‖ recipient strkey,
+  Standard transfer (`maxFee 0`, `minFinalityThreshold 2000`, attestation
+  never expires). Every address was verified against Circle primary docs on
+  23 Dec 2026; sources are cited in `lib/constants.ts`.
+- **Anti-drain:** sponsorship bound to a verified pending burn naming the
+  recipient where the flow has one, minimum arrival size, once per address
+  and per burn nonce, daily cap, and an isolated low-balance sponsor account
+  whose float is the hard loss ceiling. Cap state is in-memory per server
+  instance in v1 — a speed bump, stated plainly; a persistent store is
+  roadmap. The signed envelope is re-verified operation-by-operation
+  server-side before submission, so a tampered envelope cannot spend sponsor
+  funds on anything else.
+- **No custody, ever.** The mint pays forwarder → recipient atomically.
+  ArriveSafe sponsors reserves and relays; it never holds user USDC.
+
+Removal test: without CCTP-on-Stellar's forwarder and CAP-33 sponsored
+reserves, this product does not exist. MetaMask is the address and the signer,
+not a second hero primitive.
+
+## Who it is for, and the money line
+
+Anyone whose first Stellar address came from MetaMask and whose first USDC is
+bridging in — self-bridge today, cooperative recipient (family, freelancer,
+vendor) next. Sponsorship costs ~1.5 XLM locked per activation. V1 is free
+and capped; the revenue line is a small completion fee deducted from the
+arrival or integrator-paid sponsorship (bridges already charge for relaying;
+readiness is the part nobody sells). We do not pretend free-forever.
+
+## Honest limits
+
+- **Delayed, never lost** — for a correctly-addressed burn. `mint_and_forward`
+  is atomic: unready recipient ⇒ whole invocation reverts, nonce unconsumed,
+  same attestation completable later (Standard attestations never expire).
+  ArriveSafe claims completion, not loss prevention. Any copy implying
+  otherwise is a bug; report it.
+- **Wrong-parameter burns are unrescuable** — by ArriveSafe or anyone. Wrong
+  `mintRecipient`/`destinationCaller` means permanently stuck, no refund,
+  cancel, or replace in CCTP V2 (Circle's own wording). Prevention at burn
+  construction is the only control, which is why section 3 exists.
+- **The recipient signs once.** Nobody can ready a stranger's address
+  silently. Self-bridge or cooperative recipient only.
+- **CCTP burns only.** A MetaMask in-app swap may route through a solver
+  (Squid: Axelar/CCTP/intents), not CCTP — then there is no attestation to
+  complete. ArriveSafe does not claim to rescue "MetaMask bridges" generally.
+- **`G…` accounts only** in v1. Contract (`C…`) recipients need no trustline;
+  muxed (`M…`) is refused with an explanation, not guessed.
+- **Evidence is institutional, not victim-based.** We hunted for named users
+  who lost or stuck funds in this flow (Stellar community, X, Discord
+  snippets, Reddit, GitHub, support forums) and found zero. The gap is
+  documented by Circle (no Forwarding Service to Stellar; wrong parameters
+  unrecoverable), MetaMask (trustline warning on cross-chain sends), and SDF's
+  30 Jul 2026 gap list (limited trustline-before-mint tooling, no inbound
+  forwarding). We pitch a documented gap at a distribution moment — MetaMask
+  made Stellar a default network on 29 Oct 2026 — not user complaints.
+- **MetaMask sandwich signing is the top technical risk** until tested on a
+  real phone (24 Dec kill-check): a 4-operation CAP-33 transaction for an
+  account that does not exist on-ledger yet, signed via SEP-43. The fallback
+  path exists precisely because this is unverified.
+
+## Rivals, named by us
+
+| Who | Already does | Does not do |
+| --- | --- | --- |
+| Xebra / LI.FI | CCTP bridging, relay, hard precheck | Refuse unready recipients; never ready them |
+| Veil / Klyro | Sponsored accounts, CCTP deposit | Own wallet only; no arbitrary external MetaMask `G…` |
+| Ferryline | Preflight + relay SDK, register-by-hash | Pre-alpha, integrator-facing, sponsorship spec'd not shipped, no consumer flow |
+| SODAX | Sponsored activation API | Gated B2B, activation only, no CCTP completion |
+| Soroswap bridge API | Readiness check | Refuses unready accounts instead of readying them |
+| SEP-61 draft | Standardises sponsored trustline onboarding | A draft, not a product — validates the problem |
+
+The seam: nobody readies an arbitrary unactivated/no-trustline MetaMask `G…`
+and completes its CCTP mint in one consumer flow, with zero new wallet to
+adopt. Components exist elsewhere; the finished loop for the address users
+already have does not.
+
+## Run it
+
+```bash
+npm install
+npm test          # hook encoding, message decoding, parameter guard
+npm run build
+npm start
+```
+
+Read-only surfaces (readiness check, arrival decode, parameter guard) work
+with no configuration. Sponsorship and mint relay need one server-side env
+var — set it in Vercel project settings, never in the repo:
+
+| Env var | Required | Meaning |
+| --- | --- | --- |
+| `SPONSOR_SECRET_KEY` | For sponsor/relay | Secret key of a dedicated low-balance Stellar account. Its float is the loss ceiling; fund only what you can afford locked (~1.5 XLM per activation + fees). |
+| `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. |
+| `SPONSOR_MIN_ARRIVAL_USDC` | No (default 1) | Minimum burn size that can claim burn-bound sponsorship. |
+| `HORIZON_URL` | No | Mainnet Horizon override. |
+| `SOROBAN_RPC_URL` | No | Mainnet Soroban RPC override. |
+
+Mainnet only, by design and by constraint: `@metamask/connect-stellar` is
+PUBNET-only, and there is no testnet configuration anywhere in this codebase.
+
+### Repository structure
+
+```
+app/page.tsx            homepage: ready / complete / parameters / limits
+app/receipt/page.tsx    explorer-linked proof chain
+app/api/readiness       live Horizon diagnosis
+app/api/arrival         Iris fetch + decode + readiness + simulation
+app/api/sponsor/*       CAP-33 build/submit + fallback create/trustline
+app/api/mint            server-verified mint_and_forward relay
+lib/constants.ts        verified addresses, with primary-doc sources
+lib/cctp.ts             message/hook decoding, burn-parameter generation
+lib/readiness.ts        diagnosis state machine
+lib/server.ts           sponsor caps, envelope verification, relay
+tests/cctp.test.mjs     encoding/decoding/parameter tests
+```
+
+## Verify yourself
+
+- Circle, CCTP on Stellar: https://developers.circle.com/cctp/references/stellar
+- Circle, Stellar contracts: https://developers.circle.com/cctp/references/stellar-contracts
+- Circle, EVM contract addresses: https://developers.circle.com/cctp/references/contract-addresses
+- Circle, USDC addresses: https://developers.circle.com/stablecoins/usdc-contract-addresses
+- Circle, technical guide (message layout, Iris): https://developers.circle.com/cctp/references/technical-guide
+- Stellar sponsored reserves (CAP-33): https://developers.stellar.org/docs/build/guides/transactions/sponsored-reserves
+
+## Roadmap
+
+- Persistent cap/claim store (replace in-memory anti-drain state)
+- Completion fee / integrator-paid sponsorship
+- More CCTP source domains beyond Base; muxed recipient support once
+  forwarder parsing is verified end-to-end
+- Re-attestation helper for expired Fast burns
+- SEP-61 alignment as the draft matures
+- Readiness widget integrators can embed at bridge checkout
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,23 @@
+{
+  "name": "arrivesafe",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsc lib/constants.ts lib/cctp.ts --outDir .test-build --module commonjs --target es2022 --esModuleInterop --skipLibCheck && node --test tests/cctp.test.mjs"
+  },
+  "dependencies": {
+    "@metamask/connect-stellar": "^0.3.0",
+    "@stellar/stellar-sdk": "^14.4.3",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

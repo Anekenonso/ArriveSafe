@@ -1,0 +1,242 @@
+import {
+  Asset,
+  Contract,
+  Horizon,
+  Keypair,
+  Networks,
+  Operation,
+  rpc,
+  Transaction,
+  TransactionBuilder,
+  nativeToScVal,
+  xdr,
+} from "@stellar/stellar-sdk";
+import {
+  BASE_DOMAIN,
+  CCTP_FORWARDER,
+  HORIZON_URL,
+  IRIS_URL,
+  SOROBAN_RPC_URL,
+  USDC_CODE,
+  USDC_ISSUER,
+} from "./constants";
+import { decodeCctpMessage, type DecodedBurn } from "./cctp";
+import { checkReadiness } from "./readiness";
+
+// Sponsor/relayer key lives ONLY in the SPONSOR_SECRET_KEY env var (Vercel
+// project settings). It is never in the repo, never sent to the browser.
+// Use a dedicated low-balance account: its float is the hard loss ceiling.
+export function sponsorKeypair(): Keypair {
+  const secret = process.env.SPONSOR_SECRET_KEY;
+  if (!secret) throw new Error("SPONSOR_SECRET_KEY is not set on the server. Sponsorship and mint relay are disabled until Austin sets it in Vercel.");
+  return Keypair.fromSecret(secret.trim());
+}
+export function sponsorConfigured(): boolean {
+  return Boolean(process.env.SPONSOR_SECRET_KEY);
+}
+
+const horizon = () => new Horizon.Server(HORIZON_URL);
+const soroban = () => new rpc.Server(SOROBAN_RPC_URL);
+const usdcAsset = () => new Asset(USDC_CODE, USDC_ISSUER);
+
+// ---- Anti-drain caps ----
+// In-memory, per server instance. On serverless this resets on cold start, so
+// it is a speed bump, not the vault door. The real controls, in order:
+// 1) isolated sponsor float (fund only what you can afford locked),
+// 2) sponsorship bound to a verified pending burn where the flow has one,
+// 3) once per address + daily cap below, 4) minimum arrival size.
+// Documented honestly in README; persistent store is roadmap.
+const sponsoredAddresses = new Set<string>();
+const sponsoredNonces = new Set<string>();
+let dayKey = "";
+let dayCount = 0;
+export function dailyCap(): number {
+  return parseInt(process.env.SPONSOR_DAILY_CAP || "20", 10);
+}
+export function minArrivalUsdc(): number {
+  return parseFloat(process.env.SPONSOR_MIN_ARRIVAL_USDC || "1");
+}
+export function checkCaps(address: string, nonce?: string): string | null {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== dayKey) { dayKey = today; dayCount = 0; }
+  if (sponsoredAddresses.has(address)) return "This address has already been sponsored once. ArriveSafe sponsors each address a single time.";
+  if (nonce && sponsoredNonces.has(nonce)) return "This burn has already been used to claim sponsorship once.";
+  if (dayCount >= dailyCap()) return `Daily sponsorship cap (${dailyCap()}) reached. Try again tomorrow.`;
+  return null;
+}
+export function recordSponsorship(address: string, nonce?: string) {
+  sponsoredAddresses.add(address);
+  if (nonce) sponsoredNonces.add(nonce);
+  dayCount += 1;
+}
+
+// ---- Iris attestation ----
+export interface Arrival {
+  status: string;
+  message: string | null;
+  attestation: string | null;
+  decoded: DecodedBurn | null;
+  sourceTxHash: string;
+}
+export async function fetchArrival(burnTxHash: string): Promise<Arrival> {
+  const hash = burnTxHash.trim();
+  if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new Error("Paste the full Base burn transaction hash (0x + 64 hex characters).");
+  const url = `${IRIS_URL}/v2/messages/${BASE_DOMAIN}?transactionHash=${hash}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (res.status === 404)
+    throw new Error("Circle's Iris API has no CCTP message for that hash on Base. Either the burn is not a CCTP burn, or it has not been seen yet. A MetaMask in-app swap may route through a solver instead of CCTP — then there is no attestation to complete.");
+  if (!res.ok) throw new Error(`Iris API returned ${res.status}. Try again in a moment.`);
+  const data = await res.json();
+  const msg = data?.messages?.[0];
+  if (!msg) throw new Error("Iris returned no message for that hash yet. Standard attestations from Base take roughly 15–19 minutes.");
+  const decoded = msg.message ? decodeCctpMessage(msg.message) : null;
+  return {
+    status: msg.status || "unknown",
+    message: msg.message || null,
+    attestation: msg.attestation && msg.attestation !== "PENDING" ? msg.attestation : null,
+    decoded,
+    sourceTxHash: hash,
+  };
+}
+
+// ---- Sponsored readiness transaction (CAP-33 sandwich) ----
+export async function buildSponsoredReadiness(recipient: string): Promise<{ xdr: string; mode: string }> {
+  const sponsor = sponsorKeypair();
+  const readiness = await checkReadiness(recipient);
+  if (readiness.ready) throw new Error("This address is already ready — no sponsorship needed.");
+  if (readiness.state === "unauthorized" || readiness.state === "limit_too_low")
+    throw new Error(readiness.detail);
+  const sponsorAccount = await horizon().loadAccount(sponsor.publicKey());
+  const builder = new TransactionBuilder(sponsorAccount, {
+    fee: "1000",
+    networkPassphrase: Networks.PUBLIC,
+  }).addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: recipient }));
+  let mode = "trustline-only";
+  if (readiness.state === "not_activated") {
+    builder.addOperation(Operation.createAccount({ destination: recipient, startingBalance: "0" }));
+    mode = "activate+trustline";
+  }
+  builder
+    .addOperation(Operation.changeTrust({ asset: usdcAsset(), source: recipient }))
+    .addOperation(Operation.endSponsoringFutureReserves({ source: recipient }))
+    .setTimeout(300);
+  const tx = builder.build();
+  tx.sign(sponsor);
+  return { xdr: tx.toXDR(), mode };
+}
+
+// Fallback if MetaMask balks at the sandwich: sponsor creates/funds the
+// account with 1.6 XLM (no recipient signature), then the recipient signs a
+// plain changeTrust on an existing account. XLM here is given, not locked.
+export async function buildFallbackCreate(recipient: string): Promise<{ hash: string }> {
+  const sponsor = sponsorKeypair();
+  const readiness = await checkReadiness(recipient);
+  if (readiness.state !== "not_activated")
+    throw new Error("Fallback create only applies to an address that is not activated yet.");
+  const sponsorAccount = await horizon().loadAccount(sponsor.publicKey());
+  const tx = new TransactionBuilder(sponsorAccount, { fee: "1000", networkPassphrase: Networks.PUBLIC })
+    .addOperation(Operation.createAccount({ destination: recipient, startingBalance: "1.6" }))
+    .setTimeout(300)
+    .build();
+  tx.sign(sponsor);
+  const result = await horizon().submitTransaction(tx);
+  return { hash: result.hash };
+}
+export async function buildRecipientChangeTrust(recipient: string): Promise<{ xdr: string }> {
+  const account = await horizon().loadAccount(recipient);
+  const tx = new TransactionBuilder(account, { fee: "1000", networkPassphrase: Networks.PUBLIC })
+    .addOperation(Operation.changeTrust({ asset: usdcAsset() }))
+    .setTimeout(300)
+    .build();
+  return { xdr: tx.toXDR() };
+}
+
+// Verify a recipient-signed envelope contains ONLY the operations we expect,
+// so a tampered envelope cannot spend sponsor funds on anything else.
+export function verifySponsoredEnvelope(signedXdr: string, recipient: string): void {
+  const sponsor = sponsorKeypair();
+  const tx = new Transaction(signedXdr, Networks.PUBLIC);
+  if (tx.source !== sponsor.publicKey()) throw new Error("Envelope source is not the sponsor account. Refusing to submit.");
+  const types = tx.operations.map((o) => o.type);
+  const allowed = [
+    ["beginSponsoringFutureReserves", "createAccount", "changeTrust", "endSponsoringFutureReserves"],
+    ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"],
+  ];
+  if (!allowed.some((a) => a.length === types.length && a.every((t, i) => t === types[i])))
+    throw new Error(`Unexpected operations (${types.join(", ")}). Refusing to submit.`);
+  for (const op of tx.operations as unknown as Record<string, unknown>[]) {
+    if (op.type === "beginSponsoringFutureReserves" && op.sponsoredId !== recipient)
+      throw new Error("Sponsored account in envelope does not match the requested recipient.");
+    if (op.type === "createAccount") {
+      if (op.destination !== recipient) throw new Error("createAccount destination mismatch.");
+      if (parseFloat(String(op.startingBalance)) !== 0) throw new Error("Sandwich createAccount must start at 0 XLM (reserve is sponsored).");
+    }
+    if (op.type === "changeTrust") {
+      const line = op.line as { code?: string; issuer?: string } | undefined;
+      if (line?.code !== USDC_CODE || line?.issuer !== USDC_ISSUER)
+        throw new Error("changeTrust is not for Circle USDC. Refusing to submit.");
+      if (op.source !== recipient) throw new Error("changeTrust must be sourced by the recipient.");
+    }
+    if (op.type === "endSponsoringFutureReserves" && op.source !== recipient)
+      throw new Error("endSponsoringFutureReserves must be sourced by the recipient.");
+  }
+  if (tx.signatures.length < 2) throw new Error("Envelope needs both sponsor and recipient signatures.");
+}
+
+export async function submitEnvelope(signedXdr: string): Promise<{ hash: string }> {
+  const tx = new Transaction(signedXdr, Networks.PUBLIC);
+  const result = await horizon().submitTransaction(tx);
+  return { hash: result.hash };
+}
+
+// ---- mint_and_forward: simulate, then relay ----
+async function buildMintTx(messageHex: string, attestationHex: string) {
+  const relayer = sponsorKeypair();
+  const account = await soroban().getAccount(relayer.publicKey());
+  const contract = new Contract(CCTP_FORWARDER);
+  const clean = (h: string) => Buffer.from(h.startsWith("0x") ? h.slice(2) : h, "hex");
+  return new TransactionBuilder(account, { fee: "100000", networkPassphrase: Networks.PUBLIC })
+    .addOperation(
+      contract.call(
+        "mint_and_forward",
+        nativeToScVal(clean(messageHex), { type: "bytes" }),
+        nativeToScVal(clean(attestationHex), { type: "bytes" })
+      )
+    )
+    .setTimeout(300)
+    .build();
+}
+
+export async function simulateMint(messageHex: string, attestationHex: string) {
+  const tx = await buildMintTx(messageHex, attestationHex);
+  const sim = await soroban().simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim))
+    return { ok: false as const, error: sim.error, latestLedger: sim.latestLedger };
+  return { ok: true as const, latestLedger: sim.latestLedger };
+}
+
+export async function relayMint(burnTxHash: string): Promise<{ hash: string; decoded: DecodedBurn }> {
+  // Re-fetch and re-verify server-side; never trust client-supplied bytes.
+  const arrival = await fetchArrival(burnTxHash);
+  if (!arrival.decoded || !arrival.message || !arrival.attestation)
+    throw new Error(`Attestation is not complete yet (status: ${arrival.status}). Standard from Base takes roughly 15–19 minutes.`);
+  const d = arrival.decoded;
+  if (!d.paramsOk) throw new Error("This burn cannot be completed: " + d.paramProblems.join(" "));
+  const readiness = await checkReadiness(d.forwardRecipient!, parseFloat(d.amountUsdc));
+  if (!readiness.ready)
+    throw new Error(`Recipient is not ready (${readiness.headline}) Ready the address first, then complete the mint. The USDC is delayed, not lost.`);
+  const sim = await simulateMint(arrival.message, arrival.attestation);
+  if (!sim.ok) throw new Error(`Simulation says the mint would fail: ${sim.error}. Nothing was submitted; the attestation stays usable.`);
+  const relayer = sponsorKeypair();
+  const tx = await buildMintTx(arrival.message, arrival.attestation);
+  const prepared = await soroban().prepareTransaction(tx);
+  prepared.sign(relayer);
+  const sent = await soroban().sendTransaction(prepared);
+  if (sent.status === "ERROR") throw new Error("Stellar RPC rejected the mint transaction. Nothing minted; retry is safe.");
+  const final = await soroban().pollTransaction(sent.hash, { attempts: 30 });
+  if (final.status !== "SUCCESS")
+    throw new Error(`Mint transaction ${sent.hash} ended with status ${final.status}. Check the hash on an explorer before retrying — minting is idempotent, a retry cannot double-mint.`);
+  return { hash: sent.hash, decoded: d };
+}
+
+export { xdr };
