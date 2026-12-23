@@ -89,7 +89,7 @@ a:hover{color:var(--green-deep)}
 .step-num{width:34px;height:34px;flex:none;border-radius:11px;background:var(--green);color:#fff;
   display:grid;place-items:center;font-weight:850}
 .step-link b{display:block;letter-spacing:-.01em}
-.step-link span{color:var(--muted);font-size:.9rem}
+.step-link>span:last-child{color:var(--muted);font-size:.9rem}
 
 /* ---------- flow cards ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px 22px;margin:20px 0;box-shadow:var(--shadow);scroll-margin-top:84px}
@@ -227,3 +227,12 @@ footer.site-footer{border-top:1px solid var(--line);margin-top:44px}
   border-radius:14px;font-weight:800;text-decoration:none;font-size:1rem}
 .btn-link.secondary{background:#fff;border:1.5px solid var(--line-strong);color:var(--green-deep)}
 .btn-link.secondary:hover{border-color:var(--green);background:var(--green-soft)}
+
+/* polish pass from screenshot audit */
+.j-body{flex:1;min-width:0}
+.sim-note>span:first-child{flex:none;font-weight:900;color:var(--green)}
+@media(min-width:880px){
+  .hero-ctas{flex-wrap:nowrap}
+  .hero-ctas .btn-link{padding:15px 18px;font-size:.96rem;white-space:nowrap}
+}
+@media(max-width:560px){.hero-ctas .btn-link{flex:1 1 100%}}

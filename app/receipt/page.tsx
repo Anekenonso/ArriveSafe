@@ -107,7 +107,7 @@ function Receipt() {
             the whole verification path — no wallet, no funds, no setup.
           </p>
           <div className="trust-row">
-            <span className="trust-chip"><b>{steps.length}</b>&nbsp;proof steps</span>
+            <span className="trust-chip"><b>{steps.length}</b>&nbsp;proof step{steps.length === 1 ? "" : "s"}</span>
             <span className="trust-chip"><b>✓</b> Explorer-linked</span>
             <span className="trust-chip"><b>✓</b> No wallet needed</span>
           </div>
@@ -151,7 +151,7 @@ function Receipt() {
           </ol>
         )}
         <p className="sim-note">
-          <span aria-hidden="true">◐</span>
+          <span aria-hidden="true">ℹ</span>
           <span>
             Honest note: there is no “refusal hash.” A mint attempted too early reverts safely by
             protocol design; manufacturing a failed transaction would prove nothing about
