@@ -1,7 +1,19 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Busy, HashChip, Verdict, baseTx, readinessChip, stellarAcct, stellarTx } from "../ui";
+import {
+  Busy,
+  HashChip,
+  IconArrowLeft,
+  IconCheck,
+  IconInfo,
+  IconReceipt,
+  Verdict,
+  baseTx,
+  readinessChip,
+  stellarAcct,
+  stellarTx,
+} from "../ui";
 
 type Json = Record<string, unknown>;
 
@@ -52,7 +64,7 @@ function Receipt() {
   if (burn) steps.push({
     title: "Burn on Base", state: "done", stateLabel: "On Basescan",
     body: <>
-      <p><HashChip value={burn} href={baseTx(burn)} linkLabel="Basescan ↗" /></p>
+      <p><HashChip value={burn} href={baseTx(burn)} linkLabel="Basescan" /></p>
       {decoded ? <p><strong>{String(decoded.amountUsdc)} USDC</strong> · Base (domain 6) → Stellar (domain 27)</p> : null}
     </>,
   });
@@ -62,7 +74,7 @@ function Receipt() {
     stateLabel: decoded ? "Attested" : "Waiting",
     body: <>
       <p>Status: <strong>{String(arrival.status)}</strong>
-        {decoded ? <> · expirationBlock {String(decoded.expirationBlock)}{decoded.expirationBlock === "0" ? " (Standard — never expires)" : ""}</> : null}
+        {decoded ? <> · expirationBlock {String(decoded.expirationBlock)}{decoded.expirationBlock === "0" ? " (Standard, never expires)" : ""}</> : null}
       </p>
       {decoded ? <p>Nonce <HashChip value={String(decoded.nonce)} /></p> : null}
     </>,
@@ -77,20 +89,20 @@ function Receipt() {
   });
   if (activation) steps.push({
     title: "Sponsored activation + trustline", state: "done", stateLabel: "On Stellar",
-    body: <p><HashChip value={activation} href={stellarTx(activation)} linkLabel="Stellar explorer ↗" /></p>,
+    body: <p><HashChip value={activation} href={stellarTx(activation)} linkLabel="Stellar explorer" /></p>,
   });
   if (mint) steps.push({
     title: "mint_and_forward (same nonce)", state: "done", stateLabel: "Landed",
-    body: <p><HashChip value={mint} href={stellarTx(mint)} linkLabel="Stellar explorer ↗" /></p>,
+    body: <p><HashChip value={mint} href={stellarTx(mint)} linkLabel="Stellar explorer" /></p>,
   });
   if (recipient) steps.push({
     title: "Recipient now",
     state: readiness?.ready ? "done" : "info",
     stateLabel: recipientView ? recipientView.chip : "Account",
     body: <>
-      <p><HashChip value={recipient} href={stellarAcct(recipient)} linkLabel="Account on explorer ↗" /></p>
+      <p><HashChip value={recipient} href={stellarAcct(recipient)} linkLabel="Account on explorer" /></p>
       {readiness ? <p>{String(readiness.headline)}
-        {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance&nbsp;{String(readiness.usdcBalance)}</span></> : null}
+        {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
       </p> : null}
     </>,
   });
@@ -98,19 +110,17 @@ function Receipt() {
   const landed = Boolean(mint);
   return (
     <main>
-      <section className="hero" style={{ paddingBottom: 0 }}>
+      <section className="hero" style={{ paddingBottom: 0, gridTemplateColumns: "1fr" }}>
         <div>
           <span className="eyebrow">Receipt · Stellar mainnet</span>
-          <h1>{landed ? "Landed. Here is the proof." : "Arrival receipt"}</h1>
+          <h1>{landed ? "Landed. Here is the proof" : "Arrival receipt"}</h1>
           <p className="lede">
-            Every step links to a public explorer. Judges: this page plus the homepage checker is
-            the whole verification path — no wallet, no funds, no setup.
+            Every step links to a public explorer so anyone can verify the burn, readiness, and
+            mint directly — no wallet or setup required.
           </p>
-          <div className="trust-row">
-            <span className="trust-chip"><b>{steps.length}</b>&nbsp;proof step{steps.length === 1 ? "" : "s"}</span>
-            <span className="trust-chip"><b>✓</b> Explorer-linked</span>
-            <span className="trust-chip"><b>✓</b> No wallet needed</span>
-          </div>
+          <p className="meta-line">
+            {steps.length} proof step{steps.length === 1 ? "" : "s"} · Explorer-linked · No wallet needed
+          </p>
         </div>
       </section>
 
@@ -123,7 +133,7 @@ function Receipt() {
         )}
         {steps.length === 0 && !error && !loading && (
           <div className="empty-state">
-            <div className="big" aria-hidden="true">🧾</div>
+            <div className="empty-icon" aria-hidden="true"><IconReceipt size={20} /></div>
             <h2>No receipt yet</h2>
             <p className="muted">
               Run a check or an arrival on the homepage, then open the receipt link it gives you.
@@ -140,7 +150,7 @@ function Receipt() {
             {steps.map((s, i) => (
               <li key={s.title}>
                 <span className={`t-node ${s.state === "done" ? "" : s.state}`} aria-hidden="true">
-                  {s.state === "done" ? "✓" : i + 1}
+                  {s.state === "done" ? <IconCheck size={14} /> : i + 1}
                 </span>
                 <div className="t-body">
                   <h3>{s.title}<span className={`t-state ${s.state}`}>{s.stateLabel}</span></h3>
@@ -151,21 +161,29 @@ function Receipt() {
           </ol>
         )}
         <p className="sim-note">
-          <span aria-hidden="true">ℹ</span>
+          <span className="note-icon" aria-hidden="true"><IconInfo size={16} /></span>
           <span>
-            Honest note: there is no “refusal hash.” A mint attempted too early reverts safely by
-            protocol design; manufacturing a failed transaction would prove nothing about
-            ArriveSafe. The counterfactual is the before-state simulation against the mint on the
-            same nonce, landed.
+            There is no “refusal hash.” A mint attempted too early reverts safely by protocol
+            design; manufacturing a failed transaction would prove nothing about ArriveSafe. The
+            counterfactual is the before-state simulation against the mint on the same nonce,
+            landed.
           </span>
         </p>
         <div className="btn-row">
-          <a className="btn-link secondary" href="/">← Back to ArriveSafe</a>
+          <a className="btn-link secondary" href="/">
+            <IconArrowLeft size={16} />
+            <span>Back to ArriveSafe</span>
+          </a>
         </div>
       </section>
     </main>
   );
 }
+
 export default function Page() {
-  return <Suspense fallback={<main><p className="busy"><span className="spinner dark" aria-hidden="true" />Loading receipt…</p></main>}><Receipt /></Suspense>;
+  return (
+    <Suspense fallback={<main><p className="busy"><span className="spinner dark" aria-hidden="true" />Loading receipt…</p></main>}>
+      <Receipt />
+    </Suspense>
+  );
 }

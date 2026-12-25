@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-/* Shared presentation only — no product logic, parameters, or claims here. */
+/* Shared presentation and inline 16px Lucide-style icons (stroke 1.5). */
 
 export const stellarTx = (h: string) => `https://stellar.expert/explorer/public/tx/${h}`;
 export const stellarAcct = (a: string) => `https://stellar.expert/explorer/public/account/${a}`;
@@ -9,6 +9,109 @@ export const baseTx = (h: string) => `https://basescan.org/tx/${h}`;
 
 export function trunc(s: string, head = 10, tail = 8): string {
   return s.length > head + tail + 1 ? `${s.slice(0, head)}…${s.slice(-tail)}` : s;
+}
+
+type IconProps = { size?: number; className?: string };
+
+const iconBase = (size: number, className?: string) => ({
+  width: size,
+  height: size,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true as const,
+  className,
+});
+
+export function IconCheck({ size = 16, className }: IconProps) {
+  return <svg {...iconBase(size, className)}><path d="M20 6 9 17l-5-5" /></svg>;
+}
+
+export function IconAlert({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
+export function IconX({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+export function IconExternal({ size = 14, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
+  );
+}
+
+export function IconCopy({ size = 14, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </svg>
+  );
+}
+
+export function IconArrowRight({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  );
+}
+
+export function IconArrowLeft({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </svg>
+  );
+}
+
+export function IconInfo({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
+  );
+}
+
+export function IconChevronDown({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconReceipt({ size = 20, className }: IconProps) {
+  return (
+    <svg {...iconBase(size, className)}>
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+      <path d="M8 7h8" />
+      <path d="M8 11h8" />
+      <path d="M8 15h5" />
+    </svg>
+  );
 }
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -26,7 +129,8 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
         } catch { /* clipboard unavailable; the value stays visible/selectable */ }
       }}
     >
-      {done ? "Copied ✓" : label}
+      {done ? <IconCheck size={14} /> : <IconCopy size={14} />}
+      <span>{done ? "Copied" : label}</span>
     </button>
   );
 }
@@ -38,14 +142,22 @@ export function HashChip({ value, href, linkLabel }: { value: string; href?: str
       <code title={value}>{trunc(value)}</code>
       <CopyButton text={value} />
       {href && (
-        <a href={href} target="_blank" rel="noreferrer">{linkLabel || "Explorer ↗"}</a>
+        <a href={href} target="_blank" rel="noreferrer">
+          <span>{linkLabel || "Explorer"}</span>
+          <IconExternal size={14} />
+        </a>
       )}
     </span>
   );
 }
 
 export type Tone = "ok" | "warn" | "bad";
-const TONE_ICON: Record<Tone, string> = { ok: "✓", warn: "!", bad: "✕" };
+
+function ToneGlyph({ tone }: { tone: Tone }) {
+  if (tone === "ok") return <IconCheck size={14} />;
+  if (tone === "warn") return <IconAlert size={14} />;
+  return <IconX size={14} />;
+}
 
 export function Verdict({
   tone, chip, title, children, action,
@@ -55,7 +167,7 @@ export function Verdict({
 }) {
   return (
     <div className={`verdict ${tone}`} role="status" aria-live="polite">
-      <span className="v-icon" aria-hidden="true">{TONE_ICON[tone]}</span>
+      <span className="v-icon" aria-hidden="true"><ToneGlyph tone={tone} /></span>
       <div className="v-body">
         <span className="v-chip">{chip}</span>
         <h3>{title}</h3>

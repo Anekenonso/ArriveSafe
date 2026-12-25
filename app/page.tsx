@@ -2,7 +2,21 @@
 import { useState } from "react";
 import { burnParameters } from "@/lib/cctp";
 import { DEMO_ARRIVAL_USDC, NETWORK_PASSPHRASE } from "@/lib/constants";
-import { Busy, CopyButton, HashChip, PasteButton, Verdict, baseTx, readinessChip, stellarTx } from "./ui";
+import {
+  Busy,
+  CopyButton,
+  HashChip,
+  IconAlert,
+  IconArrowRight,
+  IconCheck,
+  IconChevronDown,
+  IconInfo,
+  PasteButton,
+  Verdict,
+  baseTx,
+  readinessChip,
+  stellarTx,
+} from "./ui";
 
 type Json = Record<string, unknown> & { error?: string };
 async function api(path: string, init?: RequestInit): Promise<Json> {
@@ -18,30 +32,34 @@ const looksLikeBurn = (v: string) => /^0x[0-9a-fA-F]{64}$/.test(v.trim());
 
 function Journey() {
   const rows = [
-    { cls: "done", mark: "✓", state: "Done", title: "Burn on Base", sub: "USDC leaves Base via Circle CCTP" },
-    { cls: "done", mark: "✓", state: "Attested", title: "Circle attestation", sub: "Standard route — never expires" },
-    { cls: "wait", mark: "!", state: "Stuck here", title: "Address cannot receive", sub: "Not activated, no USDC trustline, no XLM" },
-    { cls: "", mark: "4", state: "Landed", title: "USDC lands on Stellar", sub: "ArriveSafe sponsors readiness, relays the mint" },
+    { cls: "done", state: "Done", stateCls: "", title: "Burn on Base", sub: "USDC leaves Base via Circle CCTP" },
+    { cls: "done", state: "Attested", stateCls: "", title: "Circle attestation", sub: "Standard route, never expires" },
+    { cls: "wait", state: "Waiting", stateCls: "wait", title: "Address cannot receive", sub: "Not activated, no USDC trustline, no XLM" },
+    { cls: "", state: "Next", stateCls: "pending", title: "USDC lands on Stellar", sub: "ArriveSafe sponsors readiness, relays the mint" },
   ];
   return (
     <div className="journey" aria-label="How an arrival gets stuck, and how ArriveSafe lands it">
       <div className="journey-head">
         <span className="t">One arrival, end to end</span>
-        <span className="amount-chip">Base → Stellar</span>
+        <span className="route-tag">Base → Stellar</span>
       </div>
       <ol>
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <li key={r.title}>
-            <span className={`j-dot ${r.cls}`} aria-hidden="true">{r.mark}</span>
-            <span className="j-body"><b>{r.title}</b><span>{r.sub}</span></span>
-            <span className={`j-state ${r.cls === "wait" ? "wait" : "done"}`}>{r.state}</span>
+            <span className={`j-dot ${r.cls}`} aria-hidden="true">
+              {r.cls === "done" ? <IconCheck size={12} /> : r.cls === "wait" ? <IconAlert size={12} /> : i + 1}
+            </span>
+            <span className="j-body">
+              <b>{r.title}</b>
+              <span>{r.sub}</span>
+            </span>
+            <span className={`j-state ${r.stateCls}`}>{r.state}</span>
           </li>
         ))}
       </ol>
       <p className="journey-foot">
-        Straight talk: a correctly-addressed arrival waiting on an unready address is{" "}
-        <strong>delayed, not lost</strong>. The mint simply cannot land yet — ArriveSafe readies
-        the address and completes it.
+        A correctly-addressed arrival waiting on an unready address is{" "}
+        <strong>delayed, not lost</strong>. ArriveSafe readies the address and completes the mint.
       </p>
     </div>
   );
@@ -105,7 +123,7 @@ export default function Home() {
         method: "POST",
         body: JSON.stringify({ address: addr, burnTxHash: burnHash.trim() || undefined }),
       });
-      setBusyA("Waiting for your one signature in MetaMask. You are accepting sponsored activation + a Circle USDC trustline. ArriveSafe locks 1.5 XLM of reserves; you keep full control; no USDC moves in this step.");
+      setBusyA("Waiting for your one signature in MetaMask. You are accepting sponsored activation and a Circle USDC trustline. ArriveSafe locks 1.5 XLM of reserves; you keep full control; no USDC moves in this step.");
       const signed = await signWithMetaMask(String(built.xdr), addr);
       setBusyA("Submitting to Stellar mainnet…");
       const done = await api("/api/sponsor/submit", {
@@ -173,13 +191,13 @@ export default function Home() {
     : null;
   const addrHint = address.trim()
     ? looksLikeG(address)
-      ? { cls: "ok", text: "Looks like a Stellar G… address. Check it live — no wallet needed." }
-      : { cls: "warn", text: `A Stellar address is 56 characters starting with G — this is ${address.trim().length}. You can still check; mainnet gives the verdict.` }
+      ? { cls: "ok", text: "Looks like a Stellar G… address. Check it live — no wallet needed" }
+      : { cls: "warn", text: `A Stellar address is 56 characters starting with G — this is ${address.trim().length}. You can still check; mainnet gives the verdict` }
     : null;
   const burnHint = burnHash.trim()
     ? looksLikeBurn(burnHash)
-      ? { cls: "ok", text: "Looks like a Base transaction hash." }
-      : { cls: "warn", text: "A Base burn hash is 0x plus 64 hex characters. You can still check; Circle gives the verdict." }
+      ? { cls: "ok", text: "Looks like a Base transaction hash" }
+      : { cls: "warn", text: "A Base burn hash is 0x plus 64 hex characters. You can still check; Circle gives the verdict" }
     : null;
 
   return (
@@ -187,31 +205,27 @@ export default function Home() {
       <section className="hero">
         <div>
           <span className="eyebrow">Base → Stellar USDC · CCTP</span>
-          <h1>Your first USDC to Stellar is stuck before it starts.</h1>
+          <h1>Your first USDC to Stellar is stuck before it starts</h1>
           <p className="lede">
-            MetaMask now gives every account a Stellar address — but that address{" "}
-            <strong>cannot receive USDC</strong> until it is activated and opens a trustline, and{" "}
-            <strong>Circle does not relay the mint to Stellar for you.</strong>
+            MetaMask gives every account a Stellar address, but it{" "}
+            <strong>cannot receive USDC</strong> until it is activated with a trustline, and{" "}
+            <strong>Circle does not relay the mint for you.</strong>
           </p>
           <p className="lede">
             <strong>ArriveSafe lands it.</strong> We sponsor the activation and trustline, the
-            recipient signs once and needs no XLM, then we complete the mint.
+            recipient signs once with no XLM, then we complete the mint.
           </p>
           <div className="hero-ctas">
             <a className="btn-primary btn-link" href="#ready">
-              Check my address — free, no wallet
+              Check my address
             </a>
             <a className="btn-link secondary" href="#complete">
               I already burned on Base
             </a>
           </div>
-          <div className="trust-row" aria-label="What ArriveSafe does and does not do">
-            <span className="trust-chip"><b>✓</b> Mainnet only</span>
-            <span className="trust-chip"><b>✓</b> No custody</span>
-            <span className="trust-chip"><b>✓</b> One recipient signature</span>
-            <span className="trust-chip"><b>✓</b> Sponsored reserves</span>
-            <span className="trust-chip"><b>✓</b> Every step on an explorer</span>
-          </div>
+          <p className="meta-line">
+            Mainnet only · No custody · One recipient signature · Sponsored reserves
+          </p>
         </div>
         <Journey />
       </section>
@@ -219,15 +233,15 @@ export default function Home() {
       <nav className="steps-strip" aria-label="The three flows">
         <a className="step-link" href="#ready">
           <span className="step-num">1</span>
-          <span><b>Ready my address</b><span>Check live, then sponsored activation + trustline.</span></span>
+          <span><b>Ready my address</b><span>Check live, then sponsor activation and trustline</span></span>
         </a>
         <a className="step-link" href="#complete">
           <span className="step-num">2</span>
-          <span><b>Complete my arrival</b><span>Paste a Base burn hash, land the mint.</span></span>
+          <span><b>Complete my arrival</b><span>Paste a Base burn hash and land the mint</span></span>
         </a>
         <a className="step-link" href="#params">
           <span className="step-num">3</span>
-          <span><b>Before you burn</b><span>Exact parameters — the one unrescuable mistake, prevented.</span></span>
+          <span><b>Before you burn</b><span>Exact parameters for Base to Stellar</span></span>
         </a>
       </nav>
 
@@ -237,7 +251,7 @@ export default function Home() {
           <div>
             <span className="kicker">Start here</span>
             <h2>Ready my address</h2>
-            <p>Paste a G… Stellar address to check it live on mainnet. No wallet needed to check. If it cannot receive USDC yet, we sponsor the fix — one MetaMask signature from the recipient, no XLM hunt.</p>
+            <p>Paste a G… Stellar address to check it live on mainnet. No wallet needed to check. If it cannot receive USDC yet, we sponsor the fix with one MetaMask signature and no XLM.</p>
           </div>
         </div>
         <label htmlFor="addr">Stellar address (G…)</label>
@@ -267,7 +281,7 @@ export default function Home() {
                 <>
                   <div className="btn-row">
                     <button className="primary" onClick={readyMyAddress} disabled={Boolean(busyA)}>
-                      Ready it for me — one MetaMask signature, sponsored
+                      Ready it for me — one MetaMask signature
                     </button>
                   </div>
                   <p className="small">
@@ -282,20 +296,20 @@ export default function Home() {
               ) : readiness.ready ? (
                 <p className="small" style={{ margin: 0 }}>
                   Next: <a href="#params">generate exact burn parameters</a> or{" "}
-                  <a href="#complete">complete an arrival</a> headed here.
+                  <a href="#complete">complete an arrival</a> headed here
                 </p>
               ) : undefined
             }
           >
             <p>{String(readiness.detail || "")}</p>
             {readiness.usdcBalance !== undefined && (
-              <span className="balance-pill">USDC balance&nbsp;{String(readiness.usdcBalance)}</span>
+              <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span>
             )}
           </Verdict>
         )}
         {activationHash && (
-          <Verdict tone="ok" chip="Landed on mainnet" title="Activation landed on Stellar mainnet.">
-            <p><HashChip value={activationHash} href={stellarTx(activationHash)} linkLabel="View transaction ↗" /></p>
+          <Verdict tone="ok" chip="Landed on mainnet" title="Activation landed on Stellar mainnet">
+            <p><HashChip value={activationHash} href={stellarTx(activationHash)} linkLabel="View transaction" /></p>
           </Verdict>
         )}
       </section>
@@ -304,9 +318,9 @@ export default function Home() {
         <div className="card-head">
           <span className="step-num">2</span>
           <div>
-            <span className="kicker">Already burned?</span>
+            <span className="kicker">Already burned</span>
             <h2>Complete my arrival</h2>
-            <p>Paste the Base burn transaction hash. We fetch Circle&apos;s attestation, decode exactly where it is headed, check the recipient, and relay the mint once the address is ready.</p>
+            <p>Paste the Base burn transaction hash. We fetch Circle&apos;s attestation, decode where it is headed, check the recipient, and relay the mint once the address is ready.</p>
           </div>
         </div>
         <label htmlFor="burn">Base burn transaction hash</label>
@@ -335,14 +349,14 @@ export default function Home() {
               <div><dt>Recipient</dt><dd>{decoded.forwardRecipient ? <HashChip value={String(decoded.forwardRecipient)} /> : "—"}</dd></div>
               <div><dt>Attestation</dt><dd>{String(arrival?.status)}{decoded.expirationBlock === "0" ? " · never expires (Standard)" : ` · expires at block ${String(decoded.expirationBlock)}`}</dd></div>
               <div><dt>Nonce</dt><dd><HashChip value={String(decoded.nonce)} /></dd></div>
-              <div><dt>Burn</dt><dd><HashChip value={burnHash.trim()} href={baseTx(burnHash.trim())} linkLabel="Basescan ↗" /></dd></div>
+              <div><dt>Burn</dt><dd><HashChip value={burnHash.trim()} href={baseTx(burnHash.trim())} linkLabel="Basescan" /></dd></div>
             </dl>
             {decoded.paramsOk ? (
-              <Verdict tone="ok" chip="Parameters correct" title="Burn parameters are correct.">
+              <Verdict tone="ok" chip="Parameters correct" title="Burn parameters are correct">
                 <p>mintRecipient and destinationCaller both name Circle&apos;s CctpForwarder, and the hook carries the recipient above. This arrival can be completed.</p>
               </Verdict>
             ) : (
-              <Verdict tone="bad" chip="Cannot be completed" title="This burn cannot be completed — by anyone.">
+              <Verdict tone="bad" chip="Cannot be completed" title="This burn cannot be completed by anyone">
                 {(decoded.paramProblems as string[]).map((p, i) => <p key={i}>{p}</p>)}
                 <p>Wrong-parameter burns are the one permanent-loss case in CCTP. There is no refund, cancel, or rescue. Section 3 exists so the next burn is right.</p>
               </Verdict>
@@ -355,7 +369,7 @@ export default function Home() {
                 action={!arrivalReadiness.ready ? (
                   <p className="small" style={{ margin: 0 }}>
                     <a href="#ready">Ready this address in section 1</a> — sponsorship is bound to
-                    this verified burn — then come back and complete the mint.
+                    this verified burn — then come back and complete the mint
                   </p>
                 ) : undefined}
               >
@@ -364,7 +378,9 @@ export default function Home() {
             )}
             {simulation && (
               <p className="sim-note">
-                <span aria-hidden="true">{simulation.ok ? "✓" : "◐"}</span>
+                <span className="note-icon" aria-hidden="true">
+                  {simulation.ok ? <IconCheck size={16} /> : <IconInfo size={16} />}
+                </span>
                 <span>
                   Mint simulation against current mainnet state:{" "}
                   {simulation.ok
@@ -386,8 +402,8 @@ export default function Home() {
               </Verdict>
             ) : null}
             {mintHash && (
-              <Verdict tone="ok" chip="Landed" title="USDC landed.">
-                <p><HashChip value={mintHash} href={stellarTx(mintHash)} linkLabel="View mint transaction ↗" /></p>
+              <Verdict tone="ok" chip="Landed" title="USDC landed">
+                <p><HashChip value={mintHash} href={stellarTx(mintHash)} linkLabel="View mint transaction" /></p>
               </Verdict>
             )}
           </>
@@ -416,7 +432,7 @@ export default function Home() {
           <PasteButton onPaste={setParamAddress} />
         </div>
         {paramAddress.trim() && !looksLikeG(paramAddress) && (
-          <p className="hint warn">Needs a valid 56-character G… address before parameters can be generated.</p>
+          <p className="hint warn">Needs a valid 56-character G… address before parameters can be generated</p>
         )}
         <label htmlFor="pamt">Amount (USDC)</label>
         <input id="pamt" inputMode="decimal" value={paramAmount} onChange={(e) => setParamAmount(e.target.value)} />
@@ -425,18 +441,18 @@ export default function Home() {
             className="primary"
             onClick={() => {
               const addr = paramAddress.trim();
-              if (!addr.startsWith("G") || addr.length !== 56) { setParams("Enter a valid 56-character G… recipient address first."); return; }
+              if (!addr.startsWith("G") || addr.length !== 56) { setParams("Enter a valid 56-character G… recipient address first"); return; }
               setParams(JSON.stringify(burnParameters(addr, paramAmount || "0"), null, 2));
             }}
           >
             Generate burn parameters
           </button>
-          {params.startsWith("{") && <CopyButton text={params} label="Copy parameters JSON" />}
+          {params.startsWith("{") && <CopyButton text={params} label="Copy JSON" />}
         </div>
         {params && (params.startsWith("{") ? <pre>{params}</pre> : <p className="hint warn" role="alert">{params}</p>)}
         <ol className="mini">
           <li>Ready the recipient first (section 1), or accept the arrival waits until you do.</li>
-          <li>Approve USDC to the TokenMessenger, then call depositForBurnWithHook with exactly these arguments. You also need a little ETH on Base for gas.</li>
+          <li>Approve USDC to the TokenMessenger, then call depositForBurnWithHook with these exact arguments. You also need a little ETH on Base for gas.</li>
           <li>Wait roughly 15–19 minutes for Circle&apos;s Standard attestation. It never expires.</li>
           <li>Paste the burn hash in section 2 and complete the mint.</li>
         </ol>
@@ -446,15 +462,19 @@ export default function Home() {
         <section className="receipt-cta">
           <div>
             <h2>Your receipt</h2>
-            <p>One page with the whole chain: burn → attestation → before-state → activation → mint → balance. Every step links to a public explorer.</p>
+            <p>One page with the full chain: burn → attestation → before-state → activation → mint → balance. Every step links to a public explorer.</p>
           </div>
-          <a href={receiptHref}>Open the receipt →</a>
+          <a className="btn-primary btn-link" href={receiptHref}>
+            <span>Open receipt</span>
+            <IconArrowRight size={16} />
+          </a>
         </section>
       )}
 
       <details className="fold">
         <summary>
-          <span>Honest limits<span className="sub">Delayed, never lost — and the one mistake nobody can undo. Read before you rely on us.</span></span>
+          <span>Honest limits<span className="sub">Delayed, never lost — and the one mistake nobody can undo</span></span>
+          <IconChevronDown size={16} className="fold-chevron" />
         </summary>
         <div className="fold-body">
           <ul>
@@ -471,7 +491,8 @@ export default function Home() {
 
       <details className="fold">
         <summary>
-          <span>Who else is nearby<span className="sub">Others refuse unready recipients or ready accounts inside their own wallets. Our seam is narrower, and named.</span></span>
+          <span>Who else is nearby<span className="sub">Others refuse unready recipients or ready accounts inside their own wallets</span></span>
+          <IconChevronDown size={16} className="fold-chevron" />
         </summary>
         <div className="fold-body">
           <p>
