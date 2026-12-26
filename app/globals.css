@@ -15,6 +15,10 @@
 
   /* Brand accent (kept from ArriveSafe) */
   --accent: #0a6b3f;
+  --brand-deep: #063b2a;
+  --brand-mint: #8fe3b4;
+  --brand-hivis: #ff7a1a;
+  --brand-amber: #ffb020;
   --accent-deep: #074d2d;
   --accent-soft: rgba(10, 107, 63, 0.08);
   --accent-line: rgba(10, 107, 63, 0.22);
@@ -162,9 +166,19 @@ a:hover {
   gap: 8px;
   text-decoration: none;
   color: var(--ink);
-  font-weight: 600;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1;
+}
+
+.wordmark {
+  font-family: var(--font-wordmark), Archivo, Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.wordmark-safe {
+  color: var(--accent);
 }
 
 .brand:hover {
@@ -172,13 +186,23 @@ a:hover {
 }
 
 .brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-md);
-  background: var(--accent);
-  display: grid;
-  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: block;
   flex: none;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-brand .brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
 }
 
 .site-nav {
