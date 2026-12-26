@@ -1,4 +1,8 @@
-# ArriveSafe — first USDC, landed
+<p align="center"><img src="public/brand/logo.svg" alt="ArriveSafe marshaller logo" width="96" height="96" /></p>
+
+<h1 align="center">ArriveSafe</h1>
+
+<p align="center"><strong>First USDC, landed.</strong></p>
 
 MetaMask gave every account a Stellar address that cannot receive USDC yet.
 ArriveSafe readies that address — sponsored activation + Circle USDC trustline,
@@ -6,7 +10,7 @@ one signature from the recipient, no XLM hunt — and then completes the bridged
 USDC arrival by relaying Circle's CCTP `mint_and_forward` on Stellar mainnet,
 because Circle's Forwarding Service does not deliver to Stellar.
 
-**Live app:** _add Vercel URL after first deploy_
+**Live app:** https://arrive-safe.vercel.app/
 **Demo:** _add 90-second mainnet recording link_
 
 ## Judges start here (no wallet, no funds, ≤4 clicks)
