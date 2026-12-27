@@ -132,7 +132,7 @@ export async function findArrivalProofs(arrival: Arrival): Promise<ArrivalProofs
   let url: string | null =
     `${HORIZON_URL}/accounts/${d.forwardRecipient}/operations?order=desc&limit=50`;
   for (let page = 0; page < 4 && url; page++) {
-    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
     if (res.status === 404) return empty; // account not activated: nothing landed
     if (!res.ok) throw new Error(`Horizon returned ${res.status} searching for the mint.`);
     const data = await res.json();
