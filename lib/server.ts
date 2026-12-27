@@ -35,7 +35,7 @@ import {
 // Use a dedicated low-balance account: its float is the hard loss ceiling.
 export function sponsorKeypair(): Keypair {
   const secret = process.env.SPONSOR_SECRET_KEY;
-  if (!secret) throw new Error("SPONSOR_SECRET_KEY is not set on the server. Sponsorship and mint relay are disabled until Austin sets it in Vercel.");
+  if (!secret) throw new Error("SPONSOR_SECRET_KEY is not set on the server. Sponsorship and mint relay are disabled until the operator sets it in the deployment environment.");
   return Keypair.fromSecret(secret.trim());
 }
 export function sponsorConfigured(): boolean {

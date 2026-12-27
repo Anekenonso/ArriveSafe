@@ -6,6 +6,3 @@ node_modules/
 AGENTS.md
 *.log
 .test-build/
-unslop-story/
-unslop-story.mp4
-node_modules
