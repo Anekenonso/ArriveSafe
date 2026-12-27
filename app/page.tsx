@@ -401,7 +401,7 @@ export default function Home() {
             )}
             {decoded.paramsOk ? (
               <Verdict tone="ok" chip="Parameters correct" title="Burn parameters are correct">
-                <p>mintRecipient and destinationCaller both name Circle&apos;s CctpForwarder, and the hook carries the recipient above. This arrival can be completed.</p>
+                <p>mintRecipient and destinationCaller both name Circle&apos;s CctpForwarder, and the hook carries the recipient above. {landed ? "The parameters were right, which is why it landed." : "This arrival can be completed."}</p>
               </Verdict>
             ) : (
               <Verdict tone="bad" chip="Cannot be completed" title="This burn cannot be completed by anyone">

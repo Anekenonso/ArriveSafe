@@ -96,7 +96,9 @@ export async function fetchArrival(burnTxHash: string): Promise<Arrival> {
   const hash = burnTxHash.trim();
   if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new Error("Paste the full Base burn transaction hash (0x + 64 hex characters).");
   const url = `${IRIS_URL}/v2/messages/${BASE_DOMAIN}?transactionHash=${hash}`;
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20000) }).catch(() => {
+    throw new Error("Circle's Iris API did not answer in time. Nothing moved — try again in a moment.");
+  });
   if (res.status === 404)
     throw new Error("Circle's Iris API has no CCTP message for that hash on Base. Either the burn is not a CCTP burn, or it has not been seen yet. A MetaMask in-app swap may route through a solver instead of CCTP — then there is no attestation to complete.");
   if (!res.ok) throw new Error(`Iris API returned ${res.status}. Try again in a moment.`);
@@ -132,7 +134,7 @@ export async function findArrivalProofs(arrival: Arrival): Promise<ArrivalProofs
   let url: string | null =
     `${HORIZON_URL}/accounts/${d.forwardRecipient}/operations?order=desc&limit=50`;
   for (let page = 0; page < 4 && url; page++) {
-    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) });
     if (res.status === 404) return empty; // account not activated: nothing landed
     if (!res.ok) throw new Error(`Horizon returned ${res.status} searching for the mint.`);
     const data = await res.json();
