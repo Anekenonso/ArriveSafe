@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { burnParameters } from "@/lib/cctp";
 import { DEMO_ARRIVAL_USDC, NETWORK_PASSPHRASE } from "@/lib/constants";
 import {
@@ -76,6 +76,8 @@ export default function Home() {
   const [arrival, setArrival] = useState<Json | null>(null);
   const [busyB, setBusyB] = useState("");
   const [mintHash, setMintHash] = useState("");
+  const [landedDismissed, setLandedDismissed] = useState(false);
+  const landedCloseRef = useRef<HTMLButtonElement>(null);
   // C: params
   const [paramAddress, setParamAddress] = useState("");
   const [paramAmount, setParamAmount] = useState(DEMO_ARRIVAL_USDC);
@@ -157,6 +159,7 @@ export default function Home() {
   async function checkArrival() {
     setBusyB("Asking Circle (Iris) about that burn…");
     setMintHash("");
+    setLandedDismissed(false);
     try {
       const a = await api(`/api/arrival?burnTxHash=${encodeURIComponent(burnHash.trim())}`);
       setArrival(a);
@@ -181,6 +184,17 @@ export default function Home() {
   const decoded = (arrival?.decoded || null) as Json | null;
   const arrivalReadiness = (arrival?.readiness || null) as Json | null;
   const simulation = (arrival?.simulation || null) as Json | null;
+  const landed = (arrival?.landed || null) as Json | null;
+  const showLandedPopup = Boolean(landed) && !landedDismissed;
+  useEffect(() => {
+    if (showLandedPopup) landedCloseRef.current?.focus();
+  }, [showLandedPopup]);
+  useEffect(() => {
+    if (!showLandedPopup) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLandedDismissed(true); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showLandedPopup]);
   const receiptHref =
     burnHash.trim() || activationHash || mintHash
       ? `/receipt?burn=${encodeURIComponent(burnHash.trim())}&activation=${activationHash}&mint=${mintHash}&address=${encodeURIComponent(address.trim())}`
@@ -351,6 +365,27 @@ export default function Home() {
               <div><dt>Nonce</dt><dd><HashChip value={String(decoded.nonce)} /></dd></div>
               <div><dt>Burn</dt><dd><HashChip value={burnHash.trim()} href={baseTx(burnHash.trim())} linkLabel="Basescan" /></dd></div>
             </dl>
+            {landed && (
+              <Verdict
+                tone="ok"
+                chip="Already landed"
+                title="Good news — this USDC already arrived on Stellar"
+                action={
+                  <p className="small" style={{ margin: 0 }}>
+                    <a href={`/receipt?burn=${encodeURIComponent(burnHash.trim())}`}>See the full receipt</a>
+                    {" "}· Got another arrival? Paste its burn hash above.
+                  </p>
+                }
+              >
+                <p>
+                  This burn hash has already completed: {String(decoded.amountUsdc)} USDC landed
+                  in the recipient address{landed.createdAt ? ` on ${new Date(String(landed.createdAt)).toUTCString()}` : ""}.
+                  There is nothing left to complete for this hash, and running it again cannot
+                  mint twice — CCTP is idempotent by nonce.
+                </p>
+                <p><HashChip value={String(landed.hash)} href={stellarTx(String(landed.hash))} linkLabel="View mint transaction" /></p>
+              </Verdict>
+            )}
             {decoded.paramsOk ? (
               <Verdict tone="ok" chip="Parameters correct" title="Burn parameters are correct">
                 <p>mintRecipient and destinationCaller both name Circle&apos;s CctpForwarder, and the hook carries the recipient above. This arrival can be completed.</p>
@@ -363,10 +398,10 @@ export default function Home() {
             )}
             {arrivalReadiness && arrivalView && (
               <Verdict
-                tone={arrivalView.tone}
-                chip={`Recipient · ${arrivalView.chip}`}
-                title={String(arrivalReadiness.headline)}
-                action={!arrivalReadiness.ready ? (
+                tone={landed ? "ok" : arrivalView.tone}
+                chip={landed ? "Recipient · Landed" : `Recipient · ${arrivalView.chip}`}
+                title={landed ? "Landed. The USDC is in this address." : String(arrivalReadiness.headline)}
+                action={!landed && !arrivalReadiness.ready ? (
                   <p className="small" style={{ margin: 0 }}>
                     <a href="#ready">Ready this address in section 1</a> — sponsorship is bound to
                     this verified burn — then come back and complete the mint
@@ -382,14 +417,15 @@ export default function Home() {
                   {simulation.ok ? <IconCheck size={16} /> : <IconInfo size={16} />}
                 </span>
                 <span>
-                  Mint simulation against current mainnet state:{" "}
-                  {simulation.ok
-                    ? "would succeed now."
-                    : `would fail (${String(simulation.error).slice(0, 220)}). Nothing was submitted; the same attestation stays usable after readiness.`}
+                  {landed
+                    ? "Mint simulation now fails for the right reason: this attestation's nonce was already consumed by the landed mint above. That is the receipt, not a problem."
+                    : simulation.ok
+                      ? "Mint simulation against current mainnet state: would succeed now."
+                      : "Mint simulation against current mainnet state: would fail right now. Nothing was submitted; the same attestation stays usable once the recipient is ready. Delayed, not lost."}
                 </span>
               </p>
             )}
-            {Boolean(decoded.paramsOk) && arrivalReadiness?.ready && !mintHash && (
+            {Boolean(decoded.paramsOk) && arrivalReadiness?.ready && !mintHash && !landed && (
               <div className="btn-row">
                 <button className="primary" onClick={completeMint} disabled={Boolean(busyB)}>
                   {busyB ? <><span className="spinner" aria-hidden="true" />Relaying…</> : "Complete the mint — land the USDC"}
@@ -407,6 +443,39 @@ export default function Home() {
               </Verdict>
             )}
           </>
+        )}
+        {showLandedPopup && landed && decoded && (
+          <div className="landed-overlay" onClick={() => setLandedDismissed(true)}>
+            <div
+              className="landed-popup"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="landed-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="landed-badge" aria-hidden="true"><IconCheck size={22} /></span>
+              <h3 id="landed-title">Already landed — nothing to do here</h3>
+              <p>
+                This burn hash has already completed. The {String(decoded.amountUsdc)} USDC
+                arrived on Stellar{landed.createdAt ? ` on ${new Date(String(landed.createdAt)).toUTCString()}` : ""} and
+                is sitting in the recipient address. No need to run it again — it cannot mint twice.
+              </p>
+              <p className="landed-hash">
+                <HashChip value={String(landed.hash)} href={stellarTx(String(landed.hash))} linkLabel="View mint transaction" />
+              </p>
+              <p className="small">
+                Got another arrival? Close this and paste its burn hash. Want the proof?{" "}
+                <a href={`/receipt?burn=${encodeURIComponent(burnHash.trim())}`}>Open the receipt</a>.
+              </p>
+              <button
+                ref={landedCloseRef}
+                className="primary landed-close"
+                onClick={() => setLandedDismissed(true)}
+              >
+                Got it
+              </button>
+            </div>
+          </div>
         )}
       </section>
 
