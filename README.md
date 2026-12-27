@@ -12,6 +12,9 @@ because Circle's Forwarding Service does not deliver to Stellar.
 
 **Live app:** https://arrive-safe.vercel.app/
 **Mainnet receipt:** https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701
+**Demo (40 seconds):** [ArriveSafe: First USDC landed — https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
+
+<p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
 
 ## Judges start here (no wallet, no funds, ≤4 clicks)
 
@@ -117,8 +120,8 @@ not a second hero primitive.
 Anyone whose first Stellar address came from MetaMask and whose first USDC is
 bridging in — self-bridge today, cooperative recipient (family, freelancer,
 vendor) next. Sponsorship costs ~1.5 XLM locked per activation. V1 is free
-and capped; the revenue line is a small completion fee deducted from the
-arrival or integrator-paid sponsorship (bridges already charge for relaying;
+and capped, with no named users and no revenue yet; the revenue line is a
+small completion fee deducted from the arrival or integrator-paid sponsorship (bridges already charge for relaying;
 readiness is the part nobody sells). We do not pretend free-forever.
 
 ## Honest limits
@@ -191,7 +194,7 @@ var — set it in Vercel project settings, never in the repo:
 | --- | --- | --- |
 | `SPONSOR_SECRET_KEY` | For sponsor/relay | Secret key of a dedicated low-balance Stellar account. Its float is the loss ceiling; fund only what you can afford locked (~1.5 XLM per activation + fees). |
 | `SPONSOR_PUBLIC_KEY` | No | Read-only deployments only: lets mint simulation run without the secret. Simulation submits nothing. |
-| `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. |
+| `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. The sponsor float binds first in practice: at ~1.5 XLM locked per activation. |
 | `SPONSOR_MIN_ARRIVAL_USDC` | No (default 1) | Minimum burn size that can claim burn-bound sponsorship. |
 | `HORIZON_URL` | No | Mainnet Horizon override. |
 | `SOROBAN_RPC_URL` | No | Mainnet Soroban RPC override. |
