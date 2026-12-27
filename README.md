@@ -194,7 +194,7 @@ var — set it in Vercel project settings, never in the repo:
 | --- | --- | --- |
 | `SPONSOR_SECRET_KEY` | For sponsor/relay | Secret key of a dedicated low-balance Stellar account. Its float is the loss ceiling; fund only what you can afford locked (~1.5 XLM per activation + fees). |
 | `SPONSOR_PUBLIC_KEY` | No | Read-only deployments only: lets mint simulation run without the secret. Simulation submits nothing. |
-| `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. The sponsor float binds first in practice: at ~1.5 XLM locked per activation, the live sponsor (~10.2 XLM on 27 Dec 2026, already sponsoring the proof recipient) has headroom for about 5 more activations. |
+| `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. The sponsor float binds first in practice: at ~1.5 XLM locked per activation. |
 | `SPONSOR_MIN_ARRIVAL_USDC` | No (default 1) | Minimum burn size that can claim burn-bound sponsorship. |
 | `HORIZON_URL` | No | Mainnet Horizon override. |
 | `SOROBAN_RPC_URL` | No | Mainnet Soroban RPC override. |
