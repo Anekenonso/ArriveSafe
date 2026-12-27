@@ -567,6 +567,8 @@ export default function Home() {
             <li><strong>G… accounts only</strong> in v1. Contract recipients do not need us; muxed is refused, not guessed.</li>
             <li><strong>No custody.</strong> The mint pays forwarder → recipient atomically. ArriveSafe only sponsors reserves and relays.</li>
             <li>Sponsorship is capped: bound to a verified burn where one exists, once per address, daily cap, isolated sponsor float.</li>
+            <li><strong>MetaMask may flag this domain on connect.</strong> On 26 Dec 2026 it showed “Malicious — flagged as unsafe” for this new vercel.app address. That is a new-domain reputation flag, not a finding about the app, but you should only continue if the address bar says arrive-safe.vercel.app. A custom domain with history is on the roadmap.</li>
+            <li><strong>Already landed is a success state.</strong> Re-running a completed burn hash finds the mint on-chain by its exact message bytes and tells you the USDC already arrived. It cannot mint twice.</li>
           </ul>
         </div>
       </details>

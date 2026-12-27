@@ -11,7 +11,7 @@ USDC arrival by relaying Circle's CCTP `mint_and_forward` on Stellar mainnet,
 because Circle's Forwarding Service does not deliver to Stellar.
 
 **Live app:** https://arrive-safe.vercel.app/
-**Demo:** _add 90-second mainnet recording link_
+**Mainnet receipt:** https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701
 
 ## Judges start here (no wallet, no funds, ≤4 clicks)
 
@@ -19,7 +19,10 @@ because Circle's Forwarding Service does not deliver to Stellar.
    verdict is read live from Stellar mainnet (Horizon).
 2. Paste a Base CCTP burn hash in **2 · Complete my arrival** — attestation,
    decoded recipient/amount, parameter verdict, and a mint simulation against
-   current mainnet state.
+   current mainnet state. Paste the proof burn
+   `0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701` and
+   ArriveSafe recognises it as already landed, with the mint hash — re-running
+   a completed arrival is a friendly dead end, not an error.
 3. Section **3** generates the exact `depositForBurnWithHook` parameters for
    Base → Stellar so the one unrescuable mistake never gets made.
 4. The **receipt page** chains burn → attestation → before-state simulation →
@@ -28,22 +31,37 @@ because Circle's Forwarding Service does not deliver to Stellar.
 
 ## The receipt
 
-_Mainnet proof run lands 25 Dec 2026 with a recipient person. Hashes go here
-the moment they exist — nothing in this section is claimed before then._
+Proven on Stellar mainnet, 26 Dec 2026, with a recipient person whose
+MetaMask Stellar address had never existed on-ledger. Every hash below is
+public; click through and check us.
 
-| Step | Hash |
+Recipient before: `GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG`
+— Horizon 404, not activated, no trustline, 0 XLM, 0 USDC.
+Recipient after: USDC balance **4.0000000**, XLM balance 0. They received
+money on an address that could not receive anything that evening, without
+ever holding XLM.
+
+| Step | Proof |
 | --- | --- |
-| Base burn (4 USDC, Standard) | _pending_ |
-| Iris attestation (nonce, expirationBlock 0) | _pending_ |
-| Before-state: Horizon 404/no trustline + mint simulation failure | _pending_ |
-| Sponsored activation + trustline (one recipient signature) | _pending_ |
-| `mint_and_forward`, same nonce | _pending_ |
-| Recipient USDC balance after | _pending_ |
+| Approve (4 USDC cap, Base) | [`0x3b4b32aa…598b5f9`](https://basescan.org/tx/0x3b4b32aac704ad0fda44e71f079c0b4898ee897d342eb5ebe2fc6b053598b5f9) |
+| Base burn, 4 USDC, Standard | [`0xc981fe60…5d701`](https://basescan.org/tx/0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) |
+| Iris attestation | Complete ~18 min after burn; nonce `0xbc9b047c…421bf`, expirationBlock 0 (never expires), parameters verified correct before signing |
+| Sponsored activation + trustline | [`e2d202fe…ce7f`](https://stellar.expert/explorer/public/tx/e2d202fee0896a1d5dc93d2f9fafa053d8c024362acbdd09ac864f77c5eece7f) — CAP-33 sandwich, one recipient MetaMask signature, sponsor `GBIPPL5J…NFAD` locks 1.5 XLM of reserves |
+| `mint_and_forward`, same nonce | [`f99eb309…609f`](https://stellar.expert/explorer/public/tx/f99eb309e99221bec7f658b7b15b776e1c77c1785421ff362dd06eeb3ed5609f) — relayed by ArriveSafe's sponsor, the completion Circle does not do for Stellar |
+| Recipient USDC balance after | **4.0000000** ([account](https://stellar.expert/explorer/public/account/GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG)) |
+| Full chain, one page | [Receipt](https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) — burn → attestation → simulation → activation → mint → balance, each explorer-linked |
+
+Already-landed detection is part of the proof, not a nicety: paste the burn
+hash above into section 2 and ArriveSafe finds the mint transaction by
+matching the burn's exact CCTP message bytes on-chain, then says plainly
+that this USDC already arrived. Simulation failure alone never counts as
+landed — a genuinely failing mint fails simulation too.
 
 There is deliberately no "refusal hash": a mint attempted too early reverts
 safely by protocol design, and manufacturing a failed transaction would prove
 nothing about ArriveSafe. The counterfactual is simulation-against-unready
-versus same-nonce-landed.
+versus same-nonce-landed; after landing, the same simulation fails because
+the nonce is consumed, and the receipt labels it exactly that way.
 
 ## How it works
 
@@ -127,10 +145,16 @@ readiness is the part nobody sells). We do not pretend free-forever.
   30 Jul 2026 gap list (limited trustline-before-mint tooling, no inbound
   forwarding). We pitch a documented gap at a distribution moment — MetaMask
   made Stellar a default network on 29 Oct 2026 — not user complaints.
-- **MetaMask sandwich signing is the top technical risk** until tested on a
-  real phone (24 Dec kill-check): a 4-operation CAP-33 transaction for an
-  account that does not exist on-ledger yet, signed via SEP-43. The fallback
-  path exists precisely because this is unverified.
+- **MetaMask sandwich signing is proven, with one honest scar.** On 26 Dec
+  2026 MetaMask rendered the 4-operation CAP-33 sandwich readably for a
+  nonexistent account on Stellar Mainnet and the recipient signed it — that
+  was the top technical risk, and it landed (activation hash above). The
+  scar: MetaMask flagged the new `arrive-safe.vercel.app` domain as
+  "Malicious — flagged as unsafe" on connect. That is a new-domain
+  reputation flag, not a finding about the app, but it is real adoption
+  friction a user must click through. A custom domain with history is the
+  fix and sits on the roadmap; until then we name it instead of hiding it.
+  The fallback path stays for wallets that will not sign the sandwich.
 
 ## Rivals, named by us
 
@@ -164,6 +188,7 @@ var — set it in Vercel project settings, never in the repo:
 | Env var | Required | Meaning |
 | --- | --- | --- |
 | `SPONSOR_SECRET_KEY` | For sponsor/relay | Secret key of a dedicated low-balance Stellar account. Its float is the loss ceiling; fund only what you can afford locked (~1.5 XLM per activation + fees). |
+| `SPONSOR_PUBLIC_KEY` | No | Read-only deployments only: lets mint simulation run without the secret. Simulation submits nothing. |
 | `SPONSOR_DAILY_CAP` | No (default 20) | Max sponsored activations per day per instance. |
 | `SPONSOR_MIN_ARRIVAL_USDC` | No (default 1) | Minimum burn size that can claim burn-bound sponsorship. |
 | `HORIZON_URL` | No | Mainnet Horizon override. |
@@ -184,8 +209,10 @@ app/api/mint            server-verified mint_and_forward relay
 lib/constants.ts        verified addresses, with primary-doc sources
 lib/cctp.ts             message/hook decoding, burn-parameter generation
 lib/readiness.ts        diagnosis state machine
+lib/landed.ts           already-landed mint/activation matching by message bytes
+lib/errors.ts           plain-language error mapping (no raw JSON/XDR to users)
 lib/server.ts           sponsor caps, envelope verification, relay
-tests/cctp.test.mjs     encoding/decoding/parameter tests
+tests/                  encoding/decoding, landed-detection, error-mapping tests
 ```
 
 ## Verify yourself
@@ -199,6 +226,8 @@ tests/cctp.test.mjs     encoding/decoding/parameter tests
 
 ## Roadmap
 
+- Custom domain with history, so MetaMask stops flagging the connect screen
+  as a new-domain risk (observed 26 Dec 2026; see Honest limits)
 - Persistent cap/claim store (replace in-memory anti-drain state)
 - Completion fee / integrator-paid sponsorship
 - More CCTP source domains beyond Base; muxed recipient support once
