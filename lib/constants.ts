@@ -34,5 +34,5 @@ export const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const STANDARD_FINALITY_THRESHOLD = 2000;
 export const STANDARD_MAX_FEE = "0";
 
-// Demo arrival the flow is sized for (Austin holds ~4 USDC; do not assume more).
+// Default amount prefilled in the burn-parameter guard.
 export const DEMO_ARRIVAL_USDC = "4";
