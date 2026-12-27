@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildFallbackCreate, buildRecipientChangeTrust, checkCaps, recordSponsorship, submitEnvelope } from "@/lib/server";
 import { Transaction, Networks } from "@stellar/stellar-sdk";
 import { USDC_CODE, USDC_ISSUER } from "@/lib/constants";
+import { friendlyError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 // step=create: sponsor funds 1.6 XLM. step=buildTrust: unsigned changeTrust for
 // recipient. step=submitTrust: submit recipient-signed changeTrust only.
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     }
     throw new Error("Unknown step");
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    console.error("sponsor fallback failed", e);
+    return NextResponse.json({ error: friendlyError(e) }, { status: 400 });
   }
 }

@@ -291,7 +291,12 @@ export async function relayMint(
   if (!readiness.ready)
     throw new Error(`Recipient is not ready (${readiness.headline}) Ready the address first, then complete the mint. The USDC is delayed, not lost.`);
   const sim = await simulateMint(arrival.message, arrival.attestation);
-  if (!sim.ok) throw new Error(`Simulation says the mint would fail: ${sim.error}. Nothing was submitted; the attestation stays usable.`);
+  if (!sim.ok) {
+    console.error("mint simulation failed", sim.error);
+    throw new Error(
+      "Simulation says the mint would fail against current mainnet state, so nothing was submitted. The attestation stays usable — ready the recipient, then complete again. Delayed, not lost."
+    );
+  }
   const relayer = sponsorKeypair();
   const tx = await buildMintTx(arrival.message, arrival.attestation);
   const prepared = await soroban().prepareTransaction(tx);

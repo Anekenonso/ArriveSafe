@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildSponsoredReadiness, checkCaps, fetchArrival, minArrivalUsdc } from "@/lib/server";
+import { friendlyError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
     const built = await buildSponsoredReadiness(address);
     return NextResponse.json({ ...built, nonce: nonce || null, boundToBurn: Boolean(burnTxHash) });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    console.error("sponsor build failed", e);
+    return NextResponse.json({ error: friendlyError(e) }, { status: 400 });
   }
 }

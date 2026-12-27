@@ -7,6 +7,7 @@ import {
   sponsorConfigured,
 } from "@/lib/server";
 import { checkReadiness } from "@/lib/readiness";
+import { friendlyError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const hash = req.nextUrl.searchParams.get("burnTxHash") || "";
@@ -55,6 +56,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     console.error("arrival lookup failed", e);
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return NextResponse.json({ error: friendlyError(e) }, { status: 400 });
   }
 }

@@ -19,10 +19,23 @@ import {
 } from "./ui";
 
 type Json = Record<string, unknown> & { error?: string };
+/* Second line of defence: never render a raw JSON/XDR dump to a user, even
+   if a server path regresses. Server already returns plain language. */
+function plainClientError(message: string): string {
+  if (
+    message.length > 400 ||
+    /[{}[\]]/.test(message) ||
+    /AAAA[A-Za-z0-9+/=]{40,}/.test(message) ||
+    /Contract, #\d+/.test(message)
+  )
+    return "That did not go through and nothing moved. It is safe to try again.";
+  return message;
+}
 async function api(path: string, init?: RequestInit): Promise<Json> {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
   const data = (await res.json()) as Json;
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok)
+    throw new Error(plainClientError(data.error || "That did not go through and nothing moved. It is safe to try again."));
   return data;
 }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { relayMint } from "@/lib/server";
+import { friendlyError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
@@ -8,6 +9,7 @@ export async function POST(req: NextRequest) {
     const { hash, decoded, alreadyLanded } = await relayMint(burnTxHash);
     return NextResponse.json({ hash, alreadyLanded: Boolean(alreadyLanded), recipient: decoded.forwardRecipient, amountUsdc: decoded.amountUsdc, nonce: decoded.nonce });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    console.error("mint relay failed", e);
+    return NextResponse.json({ error: friendlyError(e) }, { status: 400 });
   }
 }
