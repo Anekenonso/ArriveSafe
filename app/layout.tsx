@@ -86,6 +86,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="site-footer">
           <div className="site-footer-in">
             <span className="footer-brand"><BrandMark /><span><Wordmark /> · First USDC, landed.</span></span>
+            <nav className="footer-links" aria-label="Proof and source">
+              <a href="/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701">Mainnet proof receipt</a>
+              <a href="https://github.com/Anekenonso/ArriveSafe" target="_blank" rel="noreferrer">GitHub</a>
+            </nav>
             <span>Evidence for the gap is institutional (Circle and MetaMask documentation, SDF gap list)</span>
           </div>
         </footer>
