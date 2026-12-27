@@ -56,6 +56,13 @@ function Receipt() {
   const decoded = (arrival?.decoded || null) as Json | null;
   const recipient = String(decoded?.forwardRecipient || address || "");
   const simulation = (arrival?.simulation || null) as Json | null;
+  // Mint and activation are looked up on-chain from the burn hash alone
+  // (exact message-byte match); URL params remain as an explicit override.
+  const landedMint = (arrival?.landed || null) as Json | null;
+  const foundActivation = (arrival?.activation || null) as Json | null;
+  const mintHash = mint || String(landedMint?.hash || "");
+  const activationHash = activation || String(foundActivation?.hash || "");
+  const landed = Boolean(mintHash);
   const recipientView = readiness
     ? readinessChip(String(readiness.state || ""), Boolean(readiness.ready))
     : null;
@@ -80,34 +87,67 @@ function Receipt() {
     </>,
   });
   if (simulation) steps.push({
-    title: "Before-state simulation",
-    state: simulation.ok ? "done" : "wait",
-    stateLabel: simulation.ok ? "Would succeed" : "Cannot land yet",
-    body: simulation.ok
-      ? <p>mint_and_forward simulation succeeds against current mainnet state.</p>
-      : <p>mint_and_forward simulation fails against current state ({String(simulation.error).slice(0, 240)}). Nothing submitted; same attestation completes after readiness. Delayed, not lost.</p>,
+    title: landed ? "Simulation after landing" : "Before-state simulation",
+    state: simulation.ok || landed ? "done" : "wait",
+    stateLabel: landed
+      ? "Nonce consumed"
+      : simulation.ok ? "Would succeed" : "Cannot land yet",
+    body: landed
+      ? <p>
+          Simulating mint_and_forward again now fails because this attestation&apos;s nonce was
+          already consumed by the landed mint below. Before the recipient was ready, the same
+          simulation failed because the account could not receive. Same attestation, two honest
+          failures, one landed mint between them.
+        </p>
+      : simulation.ok
+        ? <p>mint_and_forward simulation succeeds against current mainnet state.</p>
+        : <p>mint_and_forward simulation fails against current state. Nothing submitted; the same attestation completes after readiness. Delayed, not lost.</p>,
   });
-  if (activation) steps.push({
+  if (activationHash) steps.push({
     title: "Sponsored activation + trustline", state: "done", stateLabel: "On Stellar",
-    body: <p><HashChip value={activation} href={stellarTx(activation)} linkLabel="Stellar explorer" /></p>,
+    body: <>
+      <p><HashChip value={activationHash} href={stellarTx(activationHash)} linkLabel="Stellar explorer" /></p>
+      <p>ArriveSafe locked 1.5 XLM of reserves; the recipient signed once in MetaMask and held no XLM.</p>
+    </>,
   });
-  if (mint) steps.push({
+  if (mintHash) steps.push({
     title: "mint_and_forward (same nonce)", state: "done", stateLabel: "Landed",
-    body: <p><HashChip value={mint} href={stellarTx(mint)} linkLabel="Stellar explorer" /></p>,
+    body: <>
+      <p><HashChip value={mintHash} href={stellarTx(mintHash)} linkLabel="Stellar explorer" /></p>
+      <p>
+        Circle does not relay CCTP mints to Stellar; ArriveSafe relayed this one
+        {landedMint?.createdAt ? ` on ${new Date(String(landedMint.createdAt)).toUTCString()}` : ""}.
+        Matched on-chain by the burn&apos;s exact message bytes, not by timing or guesswork.
+      </p>
+    </>,
+  });
+  else if (burn && decoded && arrival?.landedLookup === "not_found") steps.push({
+    title: "mint_and_forward (same nonce)", state: "wait", stateLabel: "Not landed yet",
+    body: <p>
+      No mint carrying this burn&apos;s message was found in the recipient&apos;s recent Stellar
+      history. If the recipient is ready, complete it from the homepage — the attestation does
+      not expire.
+    </p>,
+  });
+  else if (burn && decoded && arrival?.landedLookup === "unknown") steps.push({
+    title: "mint_and_forward (same nonce)", state: "info", stateLabel: "Lookup unavailable",
+    body: <p>The mint lookup could not run just now, so this page makes no claim either way. Refresh in a moment.</p>,
   });
   if (recipient) steps.push({
     title: "Recipient now",
-    state: readiness?.ready ? "done" : "info",
-    stateLabel: recipientView ? recipientView.chip : "Account",
+    state: readiness?.ready || landed ? "done" : "info",
+    stateLabel: landed ? "Landed" : recipientView ? recipientView.chip : "Account",
     body: <>
       <p><HashChip value={recipient} href={stellarAcct(recipient)} linkLabel="Account on explorer" /></p>
-      {readiness ? <p>{String(readiness.headline)}
-        {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
-      </p> : null}
+      {landed
+        ? <p>Landed. The USDC is in this address.
+            {readiness?.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
+          </p>
+        : readiness ? <p>{String(readiness.headline)}
+            {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
+          </p> : null}
     </>,
   });
-
-  const landed = Boolean(mint);
   return (
     <main>
       <section className="hero" style={{ paddingBottom: 0, gridTemplateColumns: "1fr" }}>

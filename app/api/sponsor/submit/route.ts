@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkCaps, recordSponsorship, submitEnvelope, verifySponsoredEnvelope } from "@/lib/server";
+import { friendlyError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
@@ -12,8 +13,17 @@ export async function POST(req: NextRequest) {
     recordSponsorship(address, nonce || undefined);
     return NextResponse.json({ hash });
   } catch (e) {
-    const err = e as Error & { response?: { data?: unknown } };
-    const detail = err.response?.data ? JSON.stringify(err.response.data).slice(0, 600) : "";
-    return NextResponse.json({ error: err.message + (detail ? ` ${detail}` : "") }, { status: 400 });
+    // Full detail (Horizon result codes, envelope) goes to server logs only.
+    // The user gets plain language and retry guidance — never a JSON dump.
+    console.error("sponsor submit failed", e);
+    return NextResponse.json(
+      {
+        error: friendlyError(
+          e,
+          "That did not go through and nothing moved. It is safe to try again — a fresh transaction is built each time."
+        ),
+      },
+      { status: 400 }
+    );
   }
 }

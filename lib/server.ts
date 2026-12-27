@@ -20,8 +20,15 @@ import {
   USDC_CODE,
   USDC_ISSUER,
 } from "./constants";
-import { decodeCctpMessage, type DecodedBurn } from "./cctp";
+import { decodeCctpMessage, forwarderBytes32Hex, type DecodedBurn } from "./cctp";
 import { checkReadiness } from "./readiness";
+import {
+  findLandedMint,
+  findSponsoredActivation,
+  type HorizonOperation,
+  type LandedMint,
+  type SponsoredActivation,
+} from "./landed";
 
 // Sponsor/relayer key lives ONLY in the SPONSOR_SECRET_KEY env var (Vercel
 // project settings). It is never in the repo, never sent to the browser.
@@ -33,6 +40,13 @@ export function sponsorKeypair(): Keypair {
 }
 export function sponsorConfigured(): boolean {
   return Boolean(process.env.SPONSOR_SECRET_KEY);
+}
+// Simulation submits nothing and needs no signature — only an existing
+// account to build against. SPONSOR_PUBLIC_KEY lets a read-only deployment
+// (no secret) still simulate honestly.
+export function simulationSource(): string | null {
+  if (process.env.SPONSOR_SECRET_KEY) return sponsorKeypair().publicKey();
+  return process.env.SPONSOR_PUBLIC_KEY?.trim() || null;
 }
 
 const horizon = () => new Horizon.Server(HORIZON_URL);
@@ -82,7 +96,9 @@ export async function fetchArrival(burnTxHash: string): Promise<Arrival> {
   const hash = burnTxHash.trim();
   if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new Error("Paste the full Base burn transaction hash (0x + 64 hex characters).");
   const url = `${IRIS_URL}/v2/messages/${BASE_DOMAIN}?transactionHash=${hash}`;
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20000) }).catch(() => {
+    throw new Error("Circle's Iris API did not answer in time. Nothing moved — try again in a moment.");
+  });
   if (res.status === 404)
     throw new Error("Circle's Iris API has no CCTP message for that hash on Base. Either the burn is not a CCTP burn, or it has not been seen yet. A MetaMask in-app swap may route through a solver instead of CCTP — then there is no attestation to complete.");
   if (!res.ok) throw new Error(`Iris API returned ${res.status}. Try again in a moment.`);
@@ -97,6 +113,49 @@ export async function fetchArrival(burnTxHash: string): Promise<Arrival> {
     decoded,
     sourceTxHash: hash,
   };
+}
+
+// ---- Already-landed detection ----
+// Search the recipient's recent Horizon operations for the mint_and_forward
+// call carrying this burn's exact message bytes. Bounded search (4 pages x
+// 50 operations, newest first): if the mint is older than that window we say
+// "not found in recent history", never "not landed" as a certainty and never
+// a fabricated hash. Simulation failure alone is NEVER treated as landed.
+export interface ArrivalProofs {
+  landed: LandedMint | null;
+  activation: SponsoredActivation | null;
+  searchedOperations: number;
+}
+export async function findArrivalProofs(arrival: Arrival): Promise<ArrivalProofs> {
+  const d = arrival.decoded;
+  const empty: ArrivalProofs = { landed: null, activation: null, searchedOperations: 0 };
+  if (!d?.forwardRecipient?.startsWith("G") || !arrival.message) return empty;
+  const ops: HorizonOperation[] = [];
+  let url: string | null =
+    `${HORIZON_URL}/accounts/${d.forwardRecipient}/operations?order=desc&limit=50`;
+  for (let page = 0; page < 4 && url; page++) {
+    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (res.status === 404) return empty; // account not activated: nothing landed
+    if (!res.ok) throw new Error(`Horizon returned ${res.status} searching for the mint.`);
+    const data = await res.json();
+    ops.push(...((data?._embedded?.records || []) as HorizonOperation[]));
+    url = data?._links?.next?.href || null;
+    // Stop early once the mint is in hand; activation sits before it in time
+    // but after it in newest-first order, so keep paging only if missing.
+    const landed = findLandedMint(ops, {
+      messageHex: arrival.message,
+      recipient: d.forwardRecipient,
+      amountUsdc: d.amountUsdc,
+      forwarderRawHex: forwarderBytes32Hex(),
+      usdcIssuer: USDC_ISSUER,
+    });
+    const activation = findSponsoredActivation(ops, d.forwardRecipient, USDC_ISSUER);
+    if (landed && activation)
+      return { landed, activation, searchedOperations: ops.length };
+    if (page === 3 || !url)
+      return { landed, activation, searchedOperations: ops.length };
+  }
+  return { ...empty, searchedOperations: ops.length };
 }
 
 // ---- Sponsored readiness transaction (CAP-33 sandwich) ----
@@ -190,9 +249,8 @@ export async function submitEnvelope(signedXdr: string): Promise<{ hash: string 
 }
 
 // ---- mint_and_forward: simulate, then relay ----
-async function buildMintTx(messageHex: string, attestationHex: string) {
-  const relayer = sponsorKeypair();
-  const account = await soroban().getAccount(relayer.publicKey());
+async function buildMintTx(messageHex: string, attestationHex: string, source?: string) {
+  const account = await soroban().getAccount(source || sponsorKeypair().publicKey());
   const contract = new Contract(CCTP_FORWARDER);
   const clean = (h: string) => Buffer.from(h.startsWith("0x") ? h.slice(2) : h, "hex");
   return new TransactionBuilder(account, { fee: "100000", networkPassphrase: Networks.PUBLIC })
@@ -208,25 +266,39 @@ async function buildMintTx(messageHex: string, attestationHex: string) {
 }
 
 export async function simulateMint(messageHex: string, attestationHex: string) {
-  const tx = await buildMintTx(messageHex, attestationHex);
+  const source = simulationSource();
+  if (!source) throw new Error("Simulation unavailable: no sponsor account configured on the server.");
+  const tx = await buildMintTx(messageHex, attestationHex, source);
   const sim = await soroban().simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim))
     return { ok: false as const, error: sim.error, latestLedger: sim.latestLedger };
   return { ok: true as const, latestLedger: sim.latestLedger };
 }
 
-export async function relayMint(burnTxHash: string): Promise<{ hash: string; decoded: DecodedBurn }> {
+export async function relayMint(
+  burnTxHash: string
+): Promise<{ hash: string; decoded: DecodedBurn; alreadyLanded?: boolean }> {
   // Re-fetch and re-verify server-side; never trust client-supplied bytes.
   const arrival = await fetchArrival(burnTxHash);
   if (!arrival.decoded || !arrival.message || !arrival.attestation)
     throw new Error(`Attestation is not complete yet (status: ${arrival.status}). Standard from Base takes roughly 15–19 minutes.`);
   const d = arrival.decoded;
   if (!d.paramsOk) throw new Error("This burn cannot be completed: " + d.paramProblems.join(" "));
+  // Already landed? Say so warmly with the real mint hash instead of letting
+  // simulation fail with a raw contract error. Minting is idempotent, so
+  // this is a success state, not an error.
+  const proofs = await findArrivalProofs(arrival).catch(() => null);
+  if (proofs?.landed) return { hash: proofs.landed.hash, decoded: d, alreadyLanded: true };
   const readiness = await checkReadiness(d.forwardRecipient!, parseFloat(d.amountUsdc));
   if (!readiness.ready)
     throw new Error(`Recipient is not ready (${readiness.headline}) Ready the address first, then complete the mint. The USDC is delayed, not lost.`);
   const sim = await simulateMint(arrival.message, arrival.attestation);
-  if (!sim.ok) throw new Error(`Simulation says the mint would fail: ${sim.error}. Nothing was submitted; the attestation stays usable.`);
+  if (!sim.ok) {
+    console.error("mint simulation failed", sim.error);
+    throw new Error(
+      "Simulation says the mint would fail against current mainnet state, so nothing was submitted. The attestation stays usable — ready the recipient, then complete again. Delayed, not lost."
+    );
+  }
   const relayer = sponsorKeypair();
   const tx = await buildMintTx(arrival.message, arrival.attestation);
   const prepared = await soroban().prepareTransaction(tx);

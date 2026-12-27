@@ -66,6 +66,9 @@ export async function checkReadiness(
   const res = await fetch(`${HORIZON_URL}/accounts/${address}`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => {
+    throw new Error("Stellar mainnet (Horizon) did not answer in time. Try again in a moment.");
   });
   if (res.status === 404)
     return {

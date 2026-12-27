@@ -8,3 +8,4 @@ AGENTS.md
 .test-build/
 unslop-story/
 unslop-story.mp4
+node_modules
