@@ -32,8 +32,10 @@ because Circle's Forwarding Service does not deliver to Stellar.
 ## The receipt
 
 Proven on Stellar mainnet, 26 Dec 2026, with a recipient person whose
-MetaMask Stellar address had never existed on-ledger. Every hash below is
-public; click through and check us.
+MetaMask Stellar address had never existed on-ledger. The recipient was
+readied **before** any money burned — sponsored activation at 20:16 UTC,
+Base burn at 20:54 UTC — so the arrival never waited on an unready address.
+Every hash below is public; click through and check us.
 
 Recipient before: `GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG`
 — Horizon 404, not activated, no trustline, 0 XLM, 0 USDC.
@@ -41,13 +43,13 @@ Recipient after: USDC balance **4.0000000**, XLM balance 0. They received
 money on an address that could not receive anything that evening, without
 ever holding XLM.
 
-| Step | Proof |
+| Step, in the order it happened | Proof |
 | --- | --- |
+| Sponsored activation + trustline, 20:16 UTC — recipient readied first | [`e2d202fe…ce7f`](https://stellar.expert/explorer/public/tx/e2d202fee0896a1d5dc93d2f9fafa053d8c024362acbdd09ac864f77c5eece7f) — CAP-33 sandwich, one recipient MetaMask signature, sponsor `GBIPPL5J…NFAD` locks 1.5 XLM of reserves |
 | Approve (4 USDC cap, Base) | [`0x3b4b32aa…598b5f9`](https://basescan.org/tx/0x3b4b32aac704ad0fda44e71f079c0b4898ee897d342eb5ebe2fc6b053598b5f9) |
-| Base burn, 4 USDC, Standard | [`0xc981fe60…5d701`](https://basescan.org/tx/0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) |
+| Base burn, 4 USDC, Standard, 20:54 UTC | [`0xc981fe60…5d701`](https://basescan.org/tx/0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) |
 | Iris attestation | Complete ~18 min after burn; nonce `0xbc9b047c…421bf`, expirationBlock 0 (never expires), parameters verified correct before signing |
-| Sponsored activation + trustline | [`e2d202fe…ce7f`](https://stellar.expert/explorer/public/tx/e2d202fee0896a1d5dc93d2f9fafa053d8c024362acbdd09ac864f77c5eece7f) — CAP-33 sandwich, one recipient MetaMask signature, sponsor `GBIPPL5J…NFAD` locks 1.5 XLM of reserves |
-| `mint_and_forward`, same nonce | [`f99eb309…609f`](https://stellar.expert/explorer/public/tx/f99eb309e99221bec7f658b7b15b776e1c77c1785421ff362dd06eeb3ed5609f) — relayed by ArriveSafe's sponsor, the completion Circle does not do for Stellar |
+| `mint_and_forward`, same nonce, 21:19 UTC | [`f99eb309…609f`](https://stellar.expert/explorer/public/tx/f99eb309e99221bec7f658b7b15b776e1c77c1785421ff362dd06eeb3ed5609f) — relayed by ArriveSafe's sponsor, the completion Circle does not do for Stellar |
 | Recipient USDC balance after | **4.0000000** ([account](https://stellar.expert/explorer/public/account/GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG)) |
 | Full chain, one page | [Receipt](https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) — burn → attestation → simulation → activation → mint → balance, each explorer-linked |
 
