@@ -12,6 +12,9 @@ because Circle's Forwarding Service does not deliver to Stellar.
 
 **Live app:** https://arrive-safe.vercel.app/
 **Mainnet receipt:** https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701
+**Demo (40 seconds):** [ArriveSafe: First USDC landed — https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
+
+<p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
 
 ## Judges start here (no wallet, no funds, ≤4 clicks)
 
