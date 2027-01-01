@@ -52,22 +52,27 @@ export function GetPaid() {
   const [busy, setBusy] = useState("");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
+  const [address, setAddress] = useState("");
+
+  async function connect() {
+    setError(""); setLink("");
+    setBusy("Opening MetaMask…");
+    try { setAddress(await connectStellar()); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(""); }
+  }
 
   async function start() {
-    setError("");
-    setLink("");
+    setError(""); setLink("");
+    if (!address) return setError("Connect MetaMask first, so we know which wallet receives the money.");
     if (!cleanName(name)) return setError("Add your name so the sender knows who they are paying.");
     if (parseAmountUsdc(amount) === null) return setError("Enter an amount between 1 and 10,000 USDC.");
-    setBusy("Connecting MetaMask…");
+    setBusy("Checking your wallet…");
     try {
-      const address = await connectStellar();
       await makeWalletReady(address, setBusy);
       setLink(paymentLink(window.location.origin, { name, address, amount }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy("");
-    }
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(""); }
   }
 
   return (
@@ -76,11 +81,24 @@ export function GetPaid() {
       <input id="gp-name" placeholder="e.g. Ada" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       <label htmlFor="gp-amount">Amount (USDC)</label>
       <input id="gp-amount" placeholder="e.g. 25" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <div className="btn-row">
-        <button className="primary" onClick={start} disabled={Boolean(busy)}>
-          {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "Get paid"}
-        </button>
-      </div>
+      {!address ? (
+        <div className="btn-row">
+          <button className="primary" onClick={connect} disabled={Boolean(busy)}>
+            {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "1. Connect MetaMask"}
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="hint">Connected wallet — money will land here. Check this is your Stellar address:</p>
+          <p className="pay-link mono">{address}</p>
+          <div className="btn-row">
+            <button className="primary" onClick={start} disabled={Boolean(busy)}>
+              {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "2. Make my payment link"}
+            </button>
+            <button onClick={() => { setAddress(""); setLink(""); }} disabled={Boolean(busy)}>Use a different wallet</button>
+          </div>
+        </>
+      )}
       {busy && <Busy text={busy} />}
       {error && <p className="hint warn" role="alert">{error}</p>}
       {link && (
@@ -88,7 +106,7 @@ export function GetPaid() {
           action={<div className="btn-row"><CopyButton text={link} label="Copy payment link" /></div>}>
           <p>Send this link to the person paying you:</p>
           <p className="pay-link mono">{link}</p>
-          <p className="small">They pay from MetaMask. The USDC lands in your Stellar wallet — you do not need to buy anything first.</p>
+          <p className="small">They pay from MetaMask. The USDC lands in the wallet above — you do not need to buy anything first.</p>
         </Verdict>
       )}
     </div>
