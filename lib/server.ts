@@ -22,7 +22,7 @@ import {
 } from "./constants";
 import { decodeCctpMessage, forwarderBytes32Hex, type DecodedBurn } from "./cctp";
 import { checkReadiness } from "./readiness";
-import { completedPayments, type CompletedPayment } from "./proofs";
+import { completedPayments, mintReceipt, type CompletedPayment } from "./proofs";
 import {
   DEPOSIT_FOR_BURN_TOPIC,
   matchBurnLog,
@@ -467,4 +467,16 @@ export async function paymentLinkStatus(input: {
     console.error("payment link status check failed", e);
     return unknown;
   }
+}
+
+// Verify one mint receipt directly from its Horizon transaction operations,
+// so it works even outside the bounded proof-list window. No sponsor env.
+export async function mintReceiptByHash(hash: string): Promise<CompletedPayment | null> {
+  const res = await fetch(`${HORIZON_URL}/transactions/${hash}/operations?limit=50`, {
+    headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Horizon returned ${res.status} reading that receipt.`);
+  const data = await res.json();
+  return mintReceipt((data?._embedded?.records || []) as HorizonOperation[], hash);
 }

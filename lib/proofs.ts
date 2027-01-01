@@ -68,3 +68,14 @@ export function completedPayments(
   }
   return out;
 }
+
+// One mint, verified the same strict way as the proof list: successful
+// mint_and_forward, correct parameters, exact USDC credit to the wallet the
+// message names. A URL alone never proves Received.
+export function mintReceipt(
+  ops: HorizonOperation[],
+  hash: string
+): CompletedPayment | null {
+  const want = hash.toLowerCase();
+  return completedPayments(ops.filter((o) => o.transaction_hash?.toLowerCase() === want), 1)[0] || null;
+}
