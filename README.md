@@ -26,7 +26,9 @@ shareable **one-time** payment link.
 **Sender:** open the link, see who they are paying and how much, tap **Pay**,
 confirm in MetaMask on Base (USDC + a little ETH for network fee). Status
 shows **Paying → Paid → On its way → Received**; delivery completes
-automatically, usually in about 15–20 minutes. Technical proof lives under
+automatically, usually in about 15–20 minutes — and if the sender closes
+the page, opening the payment's receipt finishes delivery on its own, so a
+payment never sits waiting on a closed tab. Technical proof lives under
 **Details** and on the receipt page — never on the main screens. Once a link
 has been paid it cannot be paid again: reopening it shows **Already paid**
 with its receipt. The **Receipt** page lists recent completed payments

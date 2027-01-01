@@ -287,7 +287,25 @@ export async function simulateMint(messageHex: string, attestationHex: string) {
   return { ok: true as const, latestLedger: sim.latestLedger };
 }
 
-export async function relayMint(
+// Concurrent triggers for the same burn (payer's Pay page + receiver's
+// receipt, or two receipt viewers) share one in-flight relay per server
+// instance instead of racing two submissions. Cross-instance races are
+// still safe: the attestation nonce is consumed once on-chain, and the
+// loser re-checks and returns the landed mint instead of an error.
+const mintInFlight = new Map<string, Promise<{ hash: string; decoded: DecodedBurn; alreadyLanded?: boolean }>>();
+
+export function relayMint(
+  burnTxHash: string
+): Promise<{ hash: string; decoded: DecodedBurn; alreadyLanded?: boolean }> {
+  const key = burnTxHash.trim().toLowerCase();
+  const existing = mintInFlight.get(key);
+  if (existing) return existing;
+  const run = relayMintOnce(burnTxHash).finally(() => mintInFlight.delete(key));
+  mintInFlight.set(key, run);
+  return run;
+}
+
+async function relayMintOnce(
   burnTxHash: string
 ): Promise<{ hash: string; decoded: DecodedBurn; alreadyLanded?: boolean }> {
   // Re-fetch and re-verify server-side; never trust client-supplied bytes.
@@ -306,6 +324,10 @@ export async function relayMint(
     throw new Error(`Recipient is not ready (${readiness.headline}) Ready the address first, then complete the mint. The USDC is delayed, not lost.`);
   const sim = await simulateMint(arrival.message, arrival.attestation);
   if (!sim.ok) {
+    // A simulation failure after a concurrent trigger landed the mint means
+    // the nonce is already consumed — that is success, not an error.
+    const after = await findArrivalProofs(arrival).catch(() => null);
+    if (after?.landed) return { hash: after.landed.hash, decoded: d, alreadyLanded: true };
     console.error("mint simulation failed", sim.error);
     throw new Error(
       "Simulation says the mint would fail against current mainnet state, so nothing was submitted. The attestation stays usable — ready the recipient, then complete again. Delayed, not lost."
@@ -318,8 +340,13 @@ export async function relayMint(
   const sent = await soroban().sendTransaction(prepared);
   if (sent.status === "ERROR") throw new Error("Stellar RPC rejected the mint transaction. Nothing minted; retry is safe.");
   const final = await soroban().pollTransaction(sent.hash, { attempts: 30 });
-  if (final.status !== "SUCCESS")
+  if (final.status !== "SUCCESS") {
+    // Another trigger may have landed it first (nonce consumed). Report the
+    // real landed mint warmly instead of an error screen for a success.
+    const after = await findArrivalProofs(arrival).catch(() => null);
+    if (after?.landed) return { hash: after.landed.hash, decoded: d, alreadyLanded: true };
     throw new Error(`Mint transaction ${sent.hash} ended with status ${final.status}. Check the hash on an explorer before retrying — minting is idempotent, a retry cannot double-mint.`);
+  }
   return { hash: sent.hash, decoded: d };
 }
 
