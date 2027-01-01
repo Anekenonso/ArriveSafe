@@ -1446,3 +1446,19 @@ footer.site-footer {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Audit fixes: anchors clear sticky header; active nav; proof actions */
+#how, #get-paid, #proof { scroll-margin-top: 96px; }
+.site-nav a.nav-active { background: var(--accent-soft); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent-line); }
+.proof-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.proof-list .proof-actions a { margin-left: 0; }
+.proof-copy { background: none; color: var(--ink-2); font-size: var(--text-sm); font-weight: 500; padding: 6px 2px; text-decoration: underline; text-underline-offset: 3px; }
+.receipt-lookup { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.receipt-lookup .field { margin-top: 12px; align-items: stretch; }
+.receipt-lookup .field button { flex: none; padding: 0 16px; }
+@media (max-width: 640px) {
+  .proof-actions { margin-left: 0; width: 100%; }
+  .receipt-lookup .field { flex-direction: column; }
+  .receipt-lookup .field button { min-height: 44px; }
+}
