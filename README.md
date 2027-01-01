@@ -16,6 +16,14 @@ The live app above is the current plain **Get paid → Pay → Received** journe
 
 <p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
 
+## The product, as users see it
+
+![ArriveSafe homepage — Get paid in USDC on Stellar, even if your wallet is brand new, with the four-step plain journey](docs/screenshots/home.svg)
+
+![Proof it works — completed payments appear automatically, each with its own receipt and public proof](docs/screenshots/proof.svg)
+
+<p align="center"><img src="docs/screenshots/receipt.svg" alt="A received payment receipt — public proof under Details, no wallet needed to check" width="320" /></p>
+
 ## Start here — plain journey
 
 **Receiver:** open the live app, tap **Get paid**, add name + amount, connect
@@ -36,7 +44,7 @@ automatically from the chain — nothing is added by hand.
 
 Judges without a wallet: open the live app, then **Receipt** in the
 navigation (or **Proof receipts** in the footer). The homepage shows the
-latest few completed payments; the receipts page is the full automatic list.
+latest few completed payments; the receipts page shows the latest 20 completed payments, read automatically from the chain.
 Every payment links to public proof you can check yourself.
 
 <details>
@@ -252,6 +260,8 @@ lib/onetime.ts          one-time payment-link request ids
 lib/errors.ts           plain-language error mapping (no raw JSON/XDR to users)
 lib/server.ts           sponsor caps, envelope verification, relay
 tests/                  encoding/decoding, landed-detection, error-mapping tests
+docs/screenshots/       current plain-journey and receipt screenshots (above)
+docs/brand.md           logo, colour and typography rules
 ```
 
 ## Verify yourself
