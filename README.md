@@ -11,7 +11,8 @@ A new MetaMask Stellar wallet cannot receive USDC yet, and Circle does not finis
 **Receipts:** https://arrive-safe.vercel.app/receipt — recent completed
 payments appear there automatically from the chain; nothing is added by hand.
 
-**Demo (40 seconds, landing proof):** [ArriveSafe: First USDC landed — https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
+**Demo (40 seconds, landing proof):** [ArriveSafe: First USDC landed  
+https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
 The live app above is the current plain **Get paid → Pay → Received** journey.
 
 <p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
