@@ -39,6 +39,8 @@ function Receipt() {
   const [loading, setLoading] = useState(Boolean(burn || address));
   // Plain delivery state while this page finishes the payment itself.
   const [finishing, setFinishing] = useState(false);
+  const [lookup, setLookup] = useState("");
+  const [lookupError, setLookupError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -203,7 +205,7 @@ function Receipt() {
               : "This page shows where a payment has reached. No wallet needed to check it."}
           </p>
           <p className="meta-line">
-            Public proof under Details · No wallet needed
+            {steps.length > 0 ? "Public proof under Details · No wallet needed" : "Latest completed payments · No wallet needed"}
           </p>
         </div>
       </section>
@@ -219,14 +221,32 @@ function Receipt() {
           <div>
             <div className="empty-head">
               <div className="empty-icon" aria-hidden="true"><IconReceipt size={18} /></div>
-              <h2>Recent receipts</h2>
+              <h2>Latest completed receipts</h2>
             </div>
             <p className="muted">
-              Completed payments appear here on their own once the money lands —
-              nothing is added by hand. Open a payment&apos;s own receipt link for
-              its full public proof.
+              Showing the latest 20 completed payments. They appear here on
+              their own once the money lands — nothing is added by hand. Open
+              any receipt for its public proof.
             </p>
-            <ProofList />
+            <ProofList limit={20} />
+            <div className="receipt-lookup">
+              <label htmlFor="receipt-lookup">Check your own payment</label>
+              <p className="hint">Paste your receipt link, or the payment reference from Base (starts with 0x).</p>
+              <div className="field">
+                <input id="receipt-lookup" value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Receipt link or 0x…" autoComplete="off" />
+                <button type="button" className="secondary" onClick={() => {
+                  const value = lookup.trim();
+                  let burnHash = value;
+                  try { burnHash = new URL(value).searchParams.get("burn") || value; } catch {}
+                  if (!/^0x[0-9a-fA-F]{64}$/.test(burnHash)) {
+                    setLookupError("That does not look like a receipt link or payment reference. Check it and try again — nothing has moved.");
+                    return;
+                  }
+                  window.location.href = `/receipt?burn=${burnHash}`;
+                }}>Check payment</button>
+              </div>
+              {lookupError && <p className="hint warn" role="alert">{lookupError}</p>}
+            </div>
             <div className="btn-row">
               <a className="btn-primary btn-link" href="/#get-paid">Get paid</a>
               <a className="btn-link secondary" href="/#how">How it works</a>

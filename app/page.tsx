@@ -30,7 +30,7 @@ export default function Home() {
             <li><span className="j-dot">1</span><span className="j-body"><b>You tap Get paid</b><span>Connect MetaMask, we make your wallet ready — free</span></span><span className="j-state pending">You</span></li>
             <li><span className="j-dot">2</span><span className="j-body"><b>Share your link</b><span>It shows your name and the amount</span></span><span className="j-state pending">You</span></li>
             <li><span className="j-dot">3</span><span className="j-body"><b>They tap Pay</b><span>They confirm in MetaMask on Base</span></span><span className="j-state pending">Sender</span></li>
-            <li><span className="j-dot">4</span><span className="j-body"><b>Received</b><span>USDC lands in your Stellar wallet, usually within about 20 minutes</span></span><span className="j-state">Done</span></li>
+            <li><span className="j-dot">4</span><span className="j-body"><b>Received</b><span>USDC lands in your Stellar wallet, usually in about 15–20 minutes</span></span><span className="j-state">Done</span></li>
           </ol>
           <p className="journey-foot">You do not need to buy anything first, and ArriveSafe never holds your money.</p>
         </div>
@@ -53,7 +53,8 @@ export default function Home() {
         <h2>Open their link and tap Pay</h2>
         <p>
           You will see who you are paying and how much. Confirm in MetaMask on Base —
-          you need that amount of USDC plus a little ETH for the network fee.
+          you need that amount of USDC plus a little ETH for Base&apos;s network fee.
+          ArriveSafe charges no fee and the full USDC amount arrives; the receiver pays nothing.
           We handle the rest and show you Paid, then Received.
         </p>
       </aside>
@@ -62,7 +63,7 @@ export default function Home() {
         <h2>Proof it works</h2>
         <p>Real people have completed real payments through ArriveSafe. Recent completed payments appear here on their own — check any of them yourself.</p>
         <ProofList limit={3} />
-        <p className="proof-all"><a href="/receipt">See all receipts <IconArrowRight size={14} /></a></p>
+        <p className="proof-all"><a href="/receipt">See more receipts <IconArrowRight size={14} /></a></p>
       </section>
 
       <details className="fold">
@@ -74,7 +75,7 @@ export default function Home() {
           <ul>
             <li><strong>Why a new wallet cannot receive:</strong> a fresh Stellar address must be activated and open a USDC trustline first. ArriveSafe sponsors both reserves; the receiver confirms once in MetaMask and keeps full control.</li>
             <li><strong>How the money moves:</strong> the sender pays through Circle CCTP from Base. Circle does not finish delivery to Stellar, so ArriveSafe completes the mint to the receiver. ArriveSafe never holds the USDC.</li>
-            <li><strong>Timing:</strong> delivery usually takes about 15–20 minutes while Circle confirms the payment. If it takes longer, the payment is delayed, not lost.</li>
+            <li><strong>Timing and fees:</strong> delivery usually takes about 15–20 minutes while Circle confirms the payment. The sender pays Base&apos;s network fee in ETH; ArriveSafe covers wallet setup and Stellar delivery and charges no fee, so the full USDC amount arrives and the receiver pays nothing. If it takes longer, the payment is delayed, not lost.</li>
             <li><strong>Base only for now,</strong> 1–10,000 USDC per payment link. The sender confirms the exact amount in MetaMask; approval is for that amount only, never unlimited.</li>
             <li><strong>MetaMask may warn about this site</strong> because the domain is new. Only continue if the address bar says arrive-safe.vercel.app.</li>
           </ul>

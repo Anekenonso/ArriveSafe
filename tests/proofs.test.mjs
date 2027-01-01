@@ -35,7 +35,8 @@ test("real relayed mint becomes a completed payment, private fields only", () =>
   assert.equal(p.hash, mintOp.transaction_hash);
   assert.equal(p.walletShort, "GCEJF2…VCUATG");
   assert.equal(p.receivedAt, "2026-12-26T21:19:51Z");
-  assert.deepEqual(Object.keys(p).sort(), ["hash","receivedAt","walletShort"]);
+  assert.equal(p.wallet, RECIPIENT);
+  assert.deepEqual(Object.keys(p).sort(), ["hash","receivedAt","wallet","walletShort"]);
 });
 test("failed, duplicate and non-mint operations never appear", () => {
   assert.equal(completedPayments([{...mintOp, transaction_successful:false}]).length, 0);

@@ -14,6 +14,7 @@ export interface CompletedPayment {
   hash: string;
   receivedAt: string | null;
   walletShort: string;
+  wallet: string;
 }
 
 const short = (g: string) => `${g.slice(0, 6)}…${g.slice(-6)}`;
@@ -62,6 +63,7 @@ export function completedPayments(
       hash: op.transaction_hash,
       receivedAt: op.created_at || null,
       walletShort: short(decoded.forwardRecipient),
+      wallet: decoded.forwardRecipient,
     });
   }
   return out;

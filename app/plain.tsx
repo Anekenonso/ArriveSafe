@@ -54,6 +54,9 @@ export function GetPaid() {
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [address, setAddress] = useState("");
+  const nameOk = Boolean(cleanName(name));
+  const amountOk = parseAmountUsdc(amount) !== null;
+  const formOk = nameOk && amountOk;
 
   async function connect() {
     setError(""); setLink("");
@@ -81,12 +84,14 @@ export function GetPaid() {
   return (
     <div>
       <label htmlFor="gp-name">Your name</label>
-      <input id="gp-name" placeholder="e.g. Ada" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      <input id="gp-name" placeholder="e.g. Ada" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={name.length > 0 && !nameOk} aria-describedby="gp-name-hint" />
+      <p className="hint" id="gp-name-hint">The name the sender will see on your payment link.</p>
       <label htmlFor="gp-amount">Amount (USDC)</label>
-      <input id="gp-amount" placeholder="e.g. 25" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input id="gp-amount" placeholder="e.g. 25" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={amount.length > 0 && !amountOk} aria-describedby="gp-amount-hint" />
+      <p className={amount.length > 0 && !amountOk ? "hint warn" : "hint"} id="gp-amount-hint">Between 1 and 10,000 USDC. Delivery usually takes about 15–20 minutes.</p>
       {!address ? (
         <div className="btn-row">
-          <button className="primary" onClick={connect} disabled={Boolean(busy)}>
+          <button className="primary" onClick={connect} disabled={Boolean(busy) || !formOk}>
             {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "1. Connect MetaMask"}
           </button>
         </div>
@@ -95,13 +100,14 @@ export function GetPaid() {
           <p className="hint">Connected wallet — money will land here. Check this is your Stellar address:</p>
           <p className="pay-link mono">{address}</p>
           <div className="btn-row">
-            <button className="primary" onClick={start} disabled={Boolean(busy)}>
+            <button className="primary" onClick={start} disabled={Boolean(busy) || !formOk}>
               {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "2. Make my payment link"}
             </button>
             <button className="secondary" onClick={() => { setAddress(""); setLink(""); }} disabled={Boolean(busy)}>Use a different wallet</button>
           </div>
         </>
       )}
+      {!formOk && !busy && <p className="hint">Add your name and an amount between 1 and 10,000 USDC to continue.</p>}
       {busy && <Busy text={busy} />}
       {error && <p className="hint warn" role="alert">{error}</p>}
       {link && (

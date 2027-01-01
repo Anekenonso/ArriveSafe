@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter, IBM_Plex_Mono } from "next/font/google";
+import { SiteNav } from "./nav";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -70,15 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="site-header">
           <div className="site-header-in">
             <a className="brand" href="/" aria-label="ArriveSafe home"><BrandMark /><Wordmark /></a>
-            <nav className="site-nav" aria-label="Flows">
-              <a href="/#get-paid">Get paid</a>
-              <a href="/#how">How it works</a>
-              <a className="nav-cta" href="/receipt">Receipt</a>
-              <span className="net-status">
-                <span className="net-dot" aria-hidden="true" />
-                Live on Stellar
-              </span>
-            </nav>
+            <SiteNav />
           </div>
         </header>
         {children}

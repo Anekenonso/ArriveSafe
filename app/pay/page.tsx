@@ -246,7 +246,7 @@ function PayInner() {
         <h1>Pay {req.name} {req.amount} USDC</h1>
         <p className="lede">
           Confirm in MetaMask on Base. The USDC lands in {req.name}&apos;s Stellar wallet —
-          usually within about 20 minutes. ArriveSafe never holds your money.
+          usually in about 15–20 minutes. ArriveSafe never holds your money.
         </p>
         {linkState === "already-paid" && stage === "ready" && (
           <Verdict tone="ok" chip="Already paid" title="This link has already been paid">
