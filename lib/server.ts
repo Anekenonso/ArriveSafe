@@ -22,6 +22,7 @@ import {
 } from "./constants";
 import { decodeCctpMessage, forwarderBytes32Hex, type DecodedBurn } from "./cctp";
 import { checkReadiness } from "./readiness";
+import { completedPayments, type CompletedPayment } from "./proofs";
 import {
   findLandedMint,
   findSponsoredActivation,
@@ -312,3 +313,23 @@ export async function relayMint(
 }
 
 export { xdr };
+
+// ---- Automatic proof list ----
+// The relayer submits every mint, so its Horizon operations index every
+// completed payment. No database, no hardcoded hashes: new completions
+// appear on their own. Bounded scan (4 pages x 50, newest first).
+export async function recentCompletedPayments(): Promise<CompletedPayment[]> {
+  const relayer = simulationSource();
+  if (!relayer) return [];
+  const ops: HorizonOperation[] = [];
+  let url: string | null = `${HORIZON_URL}/accounts/${relayer}/operations?order=desc&limit=50`;
+  for (let page = 0; page < 4 && url; page++) {
+    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`Horizon returned ${res.status} reading completed payments.`);
+    const data = await res.json();
+    ops.push(...((data?._embedded?.records || []) as HorizonOperation[]));
+    if (completedPayments(ops).length >= 5) break;
+    url = data?._links?.next?.href || null;
+  }
+  return completedPayments(ops);
+}

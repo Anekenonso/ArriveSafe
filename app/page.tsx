@@ -1,5 +1,6 @@
 "use client";
 import { GetPaid } from "./plain";
+import { ProofList } from "./proofs";
 import { IconArrowRight, IconChevronDown } from "./ui";
 
 export default function Home() {
@@ -62,15 +63,12 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="receipt-cta">
+      <section className="receipt-cta" id="proof">
         <div>
           <h2>Proof it works</h2>
-          <p>Real users have completed real payments through ArriveSafe. Every step is public — check it yourself.</p>
+          <p>Real people have completed real payments through ArriveSafe. Recent completed payments appear here on their own — check any of them yourself.</p>
+          <ProofList />
         </div>
-        <a className="btn-primary btn-link" href="/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701">
-          <span>See the receipt</span>
-          <IconArrowRight size={16} />
-        </a>
       </section>
 
       <details className="fold">

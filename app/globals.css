@@ -1327,6 +1327,12 @@ details.fold summary .sub {
   margin: 4px 0 0;
   max-width: 38rem;
 }
+.proof-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.proof-list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--surface-2, rgba(0,0,0,.03)); border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.proof-state { font-weight: 600; color: var(--accent, #177245); }
+.proof-meta { color: var(--ink-2); font-family: var(--font-mono, monospace); font-size: 13px; }
+.proof-list a { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; font-weight: 500; }
+.proof-note { display: flex; gap: 8px; align-items: center; }
 
 /* ---------- footer ---------- */
 footer.site-footer {
