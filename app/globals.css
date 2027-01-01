@@ -1385,3 +1385,10 @@ footer.site-footer {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* plain payment journey */
+.pay-link { word-break: break-all; background: var(--raised); padding: 10px 12px; border-radius: var(--r-md); }
+.pay-status { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.pay-status span { padding: 6px 12px; border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 13px; font-weight: 500; }
+.pay-status span.on { background: var(--accent-soft); color: var(--accent-deep); outline: 1px solid var(--accent-line); }
+.pay-status span.done { background: var(--ok-bg); color: var(--ok); }
