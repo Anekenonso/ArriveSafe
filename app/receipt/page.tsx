@@ -14,6 +14,7 @@ import {
   stellarAcct,
   stellarTx,
 } from "../ui";
+import { ProofList } from "../proofs";
 
 type Json = Record<string, unknown>;
 
@@ -173,14 +174,16 @@ function Receipt() {
           </Verdict>
         )}
         {steps.length === 0 && !error && !loading && (
-          <div className="empty-state">
+          <div>
             <div className="empty-icon" aria-hidden="true"><IconReceipt size={20} /></div>
-            <h2>No receipt yet</h2>
+            <h2>Recent receipts</h2>
             <p className="muted">
-              Make a payment first, then open the receipt link from the payment page.
-              A completed payment shows Received here, with public proof under Details.
+              Completed payments appear here on their own once the money lands —
+              nothing is added by hand. Open a payment&apos;s own receipt link for
+              its full public proof.
             </p>
-            <div className="btn-row" style={{ justifyContent: "center" }}>
+            <ProofList />
+            <div className="btn-row">
               <a className="btn-primary btn-link" href="/#get-paid">Get paid</a>
               <a className="btn-link secondary" href="/#how">How it works</a>
             </div>

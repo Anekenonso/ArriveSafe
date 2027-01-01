@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { NETWORK_PASSPHRASE } from "@/lib/constants";
 import { cleanName, parseAmountUsdc, paymentLink } from "@/lib/payment";
+import { newRequestId } from "@/lib/onetime";
 import { Busy, CopyButton, Verdict } from "./ui";
 
 export type Json = Record<string, unknown> & { error?: string };
@@ -70,7 +71,9 @@ export function GetPaid() {
     setBusy("Checking your wallet…");
     try {
       await makeWalletReady(address, setBusy);
-      setLink(paymentLink(window.location.origin, { name, address, amount }));
+      // Fresh one-time id every time a link is made: once paid, this
+      // exact link cannot be paid again (see lib/onetime.ts).
+      setLink(paymentLink(window.location.origin, { name, address, amount, id: newRequestId() }));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(""); }
   }
@@ -106,7 +109,7 @@ export function GetPaid() {
           action={<div className="btn-row"><CopyButton text={link} label="Copy payment link" /></div>}>
           <p>Send this link to the person paying you:</p>
           <p className="pay-link mono">{link}</p>
-          <p className="small">They pay from MetaMask. The USDC lands in the wallet above — you do not need to buy anything first.</p>
+          <p className="small">They pay from MetaMask. The USDC lands in the wallet above — you do not need to buy anything first. This link can be paid once; make a new link for the next payment.</p>
         </Verdict>
       )}
     </div>

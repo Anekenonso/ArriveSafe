@@ -19,13 +19,16 @@ A new MetaMask Stellar wallet cannot receive USDC yet, and Circle does not finis
 **Receiver:** open the live app, tap **Get paid**, add name + amount, connect
 MetaMask. If the Stellar wallet is brand new, ArriveSafe makes it ready to
 receive for free (one confirmation, receiver stays in control), then gives a
-shareable payment link.
+shareable **one-time** payment link.
 
 **Sender:** open the link, see who they are paying and how much, tap **Pay**,
 confirm in MetaMask on Base (USDC + a little ETH for network fee). Status
 shows **Paying → Paid → On its way → Received**; delivery completes
 automatically, usually in about 15–20 minutes. Technical proof lives under
-**Details** and on the receipt page — never on the main screens.
+**Details** and on the receipt page — never on the main screens. Once a link
+has been paid it cannot be paid again: reopening it shows **Already paid**
+with its receipt. The **Receipt** page lists recent completed payments
+automatically from the chain — nothing is added by hand.
 
 Judges without a wallet: open the live app and the proof receipt below;
 every step links to a public explorer.
@@ -106,6 +109,13 @@ Mechanism, for the technical reader:
   roadmap. The signed envelope is re-verified operation-by-operation
   server-side before submission, so a tampered envelope cannot spend sponsor
   funds on anything else.
+- **One-time links, no database.** Each link carries a unique request id,
+  which travels on-chain in the hook's trailing integrator payload (bytes
+  Circle reserves after the `forwardRecipient` strkey). Before Pay is
+  offered — and again immediately before the burn is submitted — the server
+  scans Base `DepositForBurn` logs since the link was created for that exact
+  id + recipient + amount. Found ⇒ **Already paid**, Pay disabled. If the
+  check cannot run, payment pauses rather than risking a double payment.
 - **No custody, ever.** The mint pays forwarder → recipient atomically.
   ArriveSafe sponsors reserves and relays; it never holds user USDC.
 
@@ -135,6 +145,11 @@ readiness is the part nobody sells). We do not pretend free-forever.
   construction is the only control, which is why the Pay page builds the payment for the sender.
 - **The recipient signs once.** Nobody can ready a stranger's address
   silently. Self-bridge or cooperative recipient only.
+- **One-time race, stated plainly.** The check blocks any second payer who
+  opens the link after the first payment confirms on Base. Two payers
+  confirming in the same few seconds can both pass the check — only a
+  database lock could close that window, and v1 has no database. Old links
+  made before one-time ids existed stay payable as before.
 - **CCTP burns only.** A MetaMask in-app swap may route through a solver
   (Squid: Axelar/CCTP/intents), not CCTP — then there is no attestation to
   complete. ArriveSafe does not claim to rescue "MetaMask bridges" generally.

@@ -22,6 +22,18 @@ import {
 } from "./constants";
 import { decodeCctpMessage, forwarderBytes32Hex, type DecodedBurn } from "./cctp";
 import { checkReadiness } from "./readiness";
+import { completedPayments, type CompletedPayment } from "./proofs";
+import {
+  DEPOSIT_FOR_BURN_TOPIC,
+  matchBurnLog,
+  requestIssuedAtMs,
+  scanChunks,
+  scanRange,
+  validRequestId,
+  type BaseLog,
+} from "./onetime";
+import { parseAmountUsdc } from "./payment";
+import { BASE_TOKEN_MESSENGER_V2, BASE_USDC } from "./constants";
 import {
   findLandedMint,
   findSponsoredActivation,
@@ -312,3 +324,120 @@ export async function relayMint(
 }
 
 export { xdr };
+
+// ---- Automatic proof list ----
+// The relayer submits every mint, so its Horizon operations index every
+// completed payment. No database, no hardcoded hashes: new completions
+// appear on their own. Bounded scan (4 pages x 50, newest first).
+export async function recentCompletedPayments(): Promise<CompletedPayment[]> {
+  const relayer = simulationSource();
+  if (!relayer) return [];
+  const ops: HorizonOperation[] = [];
+  let url: string | null = `${HORIZON_URL}/accounts/${relayer}/operations?order=desc&limit=50`;
+  for (let page = 0; page < 4 && url; page++) {
+    const res: Response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`Horizon returned ${res.status} reading completed payments.`);
+    const data = await res.json();
+    ops.push(...((data?._embedded?.records || []) as HorizonOperation[]));
+    if (completedPayments(ops).length >= 5) break;
+    url = data?._links?.next?.href || null;
+  }
+  return completedPayments(ops);
+}
+
+// ---- One-time payment link status (no database) ----
+// A link is paid when a Base DepositForBurn log carries its request id.
+// Scan Base logs since the link was created (id encodes creation time),
+// chunked to the RPC's 50k-block limit. Any RPC failure is "unknown",
+// never "unpaid" — the Pay page fails closed on unknown.
+
+export interface PaymentLinkStatus {
+  state: "unpaid" | "paid" | "unknown";
+  burnTxHash: string | null;
+  checkedFromBlock: number | null;
+  capped: boolean;
+}
+
+async function baseRpc<T>(method: string, params: unknown[]): Promise<T> {
+  const urls = [
+    process.env.BASE_RPC_URL,
+    "https://base-rpc.publicnode.com",
+    "https://mainnet.base.org",
+  ].filter(Boolean) as string[];
+  let lastError: Error | null = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) throw new Error(`Base RPC ${res.status}`);
+      const data = await res.json();
+      if (data.error) throw new Error(`Base RPC error: ${data.error.message || data.error.code}`);
+      return data.result as T;
+    } catch (e) {
+      lastError = e as Error;
+    }
+  }
+  throw lastError || new Error("Base RPC unavailable");
+}
+
+export async function paymentLinkStatus(input: {
+  id: string;
+  address: string;
+  amount: string;
+}): Promise<PaymentLinkStatus> {
+  const unknown: PaymentLinkStatus = {
+    state: "unknown",
+    burnTxHash: null,
+    checkedFromBlock: null,
+    capped: false,
+  };
+  const issuedAt = requestIssuedAtMs(input.id);
+  const amountSubunits = parseAmountUsdc(input.amount);
+  if (!validRequestId(input.id) || issuedAt === null || amountSubunits === null) return unknown;
+  try {
+    const latest = parseInt(await baseRpc<string>("eth_blockNumber", []), 16);
+    const range = scanRange(issuedAt, latest);
+    const chunks = scanChunks(range.fromBlock, range.toBlock);
+    const usdcTopic = "0x" + BASE_USDC.slice(2).toLowerCase().padStart(64, "0");
+    // Newest first: a just-paid link is found in the first chunk.
+    for (const [from, to] of [...chunks].reverse()) {
+      const logs = await baseRpc<BaseLog[]>("eth_getLogs", [
+        {
+          address: BASE_TOKEN_MESSENGER_V2,
+          topics: [DEPOSIT_FOR_BURN_TOPIC, usdcTopic],
+          fromBlock: "0x" + from.toString(16),
+          toBlock: "0x" + to.toString(16),
+        },
+      ]);
+      const hit = logs.find((log) =>
+        matchBurnLog(log, {
+          id: input.id,
+          address: input.address,
+          amountSubunits,
+          forwarderRawHex: forwarderBytes32Hex(),
+        })
+      );
+      if (hit)
+        return {
+          state: "paid",
+          burnTxHash: hit.transactionHash,
+          checkedFromBlock: range.fromBlock,
+          capped: range.capped,
+        };
+    }
+    return {
+      state: "unpaid",
+      burnTxHash: null,
+      checkedFromBlock: range.fromBlock,
+      capped: range.capped,
+    };
+  } catch (e) {
+    console.error("payment link status check failed", e);
+    return unknown;
+  }
+}

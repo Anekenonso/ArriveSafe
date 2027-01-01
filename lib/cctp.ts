@@ -1,4 +1,5 @@
 import { StrKey } from "@stellar/stellar-sdk";
+import { hookTrailingPayload, requestIdFromTrailing } from "./onetime";
 import {
   BASE_DOMAIN,
   BASE_TOKEN_MESSENGER_V2,
@@ -18,7 +19,9 @@ import {
 // amount u256@68, messageSender bytes32@100, maxFee u256@132,
 // feeExecuted u256@164, expirationBlock u256@196, hookData @228.
 // Hook (Stellar forwarder): 24 zero magic bytes, u32 version 0,
-// u32 length L, forwardRecipient strkey UTF-8.
+// u32 length L, forwardRecipient strkey UTF-8, then optional trailing
+// integrator payload (Circle reserves it; ArriveSafe puts the one-time
+// payment request id there — see lib/onetime.ts).
 
 export function forwarderRawBytes32(): Buffer {
   return StrKey.decodeContract(CCTP_FORWARDER);
@@ -27,26 +30,35 @@ export function forwarderBytes32Hex(): string {
   return "0x" + forwarderRawBytes32().toString("hex");
 }
 
-export function buildHookData(recipientG: string): Buffer {
+export function buildHookData(recipientG: string, trailingPayload = ""): Buffer {
   const strkey = Buffer.from(recipientG, "utf8");
-  const buf = Buffer.alloc(32 + strkey.length);
+  const trailing = Buffer.from(trailingPayload, "utf8");
+  const buf = Buffer.alloc(32 + strkey.length + trailing.length);
   // bytes 0-23 magic: all zero (Buffer.alloc already zeroed)
   buf.writeUInt32BE(0, 24); // version
   buf.writeUInt32BE(strkey.length, 28); // L
   strkey.copy(buf, 32);
+  trailing.copy(buf, 32 + strkey.length);
   return buf;
 }
 
-export function parseHookData(hook: Buffer): { forwardRecipient: string | null; error?: string } {
-  if (hook.length < 32) return { forwardRecipient: null, error: "Hook data too short — no forwardRecipient." };
+export function parseHookData(hook: Buffer): {
+  forwardRecipient: string | null;
+  trailingPayload: string;
+  error?: string;
+} {
+  if (hook.length < 32) return { forwardRecipient: null, trailingPayload: "", error: "Hook data too short — no forwardRecipient." };
   for (let i = 0; i < 24; i++) {
-    if (hook[i] !== 0) return { forwardRecipient: null, error: "Hook magic bytes are not the Circle-reserved zeroes." };
+    if (hook[i] !== 0) return { forwardRecipient: null, trailingPayload: "", error: "Hook magic bytes are not the Circle-reserved zeroes." };
   }
   const version = hook.readUInt32BE(24);
-  if (version !== 0) return { forwardRecipient: null, error: `Hook version ${version} is not 0.` };
+  if (version !== 0) return { forwardRecipient: null, trailingPayload: "", error: `Hook version ${version} is not 0.` };
   const len = hook.readUInt32BE(28);
-  if (32 + len > hook.length) return { forwardRecipient: null, error: "Hook length runs past the message." };
-  return { forwardRecipient: hook.subarray(32, 32 + len).toString("utf8") };
+  if (32 + len > hook.length) return { forwardRecipient: null, trailingPayload: "", error: "Hook length runs past the message." };
+  return {
+    forwardRecipient: hook.subarray(32, 32 + len).toString("utf8"),
+    trailingPayload: hook.subarray(32 + len).toString("utf8"),
+  };
 }
 
 export interface DecodedBurn {
@@ -68,6 +80,7 @@ export interface DecodedBurn {
   feeExecuted: string;
   expirationBlock: string;
   forwardRecipient: string | null;
+  requestId: string | null;
   hookError?: string;
   // Parameter verdict
   paramsOk: boolean;
@@ -90,7 +103,7 @@ export function decodeCctpMessage(messageHex: string): DecodedBurn {
   if (m.length < 148 + 228) throw new Error("CCTP message too short to decode.");
   const body = m.subarray(148);
   const hook = body.subarray(228);
-  const { forwardRecipient, error: hookError } = parseHookData(hook);
+  const { forwardRecipient, trailingPayload, error: hookError } = parseHookData(hook);
   const fwd = forwarderBytes32Hex().toLowerCase();
   const mintRecipient = hex(body.subarray(36, 68));
   const destinationCaller = hex(m.subarray(108, 140));
@@ -127,6 +140,7 @@ export function decodeCctpMessage(messageHex: string): DecodedBurn {
     feeExecuted: u256(body.subarray(164, 196)),
     expirationBlock: u256(body.subarray(196, 228)),
     forwardRecipient,
+    requestId: requestIdFromTrailing(trailingPayload),
     hookError,
     paramsOk: problems.length === 0,
     paramProblems: problems,
@@ -139,7 +153,7 @@ export function decodeCctpMessage(messageHex: string): DecodedBurn {
 // depositForBurnWithHook(uint256 amount, uint32 destinationDomain,
 //   bytes32 mintRecipient, address burnToken, bytes32 destinationCaller,
 //   uint256 maxFee, uint32 minFinalityThreshold, bytes hookData)
-export function burnParameters(recipientG: string, amountUsdc: string) {
+export function burnParameters(recipientG: string, amountUsdc: string, requestId?: string) {
   const [whole, frac = ""] = amountUsdc.split(".");
   const subunits = BigInt(whole || "0") * 1_000_000n + BigInt((frac + "000000").slice(0, 6) || "0");
   return {
@@ -156,7 +170,9 @@ export function burnParameters(recipientG: string, amountUsdc: string) {
         destinationCaller: forwarderBytes32Hex(),
         maxFee: STANDARD_MAX_FEE,
         minFinalityThreshold: STANDARD_FINALITY_THRESHOLD,
-        hookData: "0x" + buildHookData(recipientG).toString("hex"),
+        hookData:
+          "0x" +
+          buildHookData(recipientG, requestId ? hookTrailingPayload(requestId) : "").toString("hex"),
       },
     },
     notes: [

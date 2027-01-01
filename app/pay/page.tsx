@@ -45,7 +45,12 @@ async function waitReceipt(p: EthProvider, hash: string): Promise<void> {
 
 function PayInner() {
   const q = useSearchParams();
-  const req = { name: q.get("name") || "", address: q.get("to") || "", amount: q.get("amount") || "" };
+  const req = {
+    name: q.get("name") || "",
+    address: q.get("to") || "",
+    amount: q.get("amount") || "",
+    id: q.get("id") || "",
+  };
   const valid = validPaymentRequest(req);
   const [stage, setStage] = useState<Stage>("ready");
   const [busy, setBusy] = useState("");
@@ -53,10 +58,38 @@ function PayInner() {
   const [payHash, setPayHash] = useState("");
   const [mintHash, setMintHash] = useState("");
   const [receiverReady, setReceiverReady] = useState<boolean | null>(null);
+  // One-time link state: checking -> unpaid | already-paid | check-failed.
+  // Links without an id are old links; they stay payable as before.
+  const [linkState, setLinkState] = useState<"checking" | "unpaid" | "already-paid" | "check-failed">(
+    req.id ? "checking" : "unpaid"
+  );
+  const [paidHash, setPaidHash] = useState("");
   const polling = useRef(false);
+
+  async function checkLink(): Promise<"unpaid" | "already-paid" | "check-failed"> {
+    if (!req.id) return "unpaid";
+    // Same-browser memory first: if this browser paid it, never offer Pay again.
+    try {
+      const seen = window.localStorage.getItem(`arrivesafe-paid:${req.id}`);
+      if (seen) { setPaidHash(seen); return "already-paid"; }
+    } catch { /* storage unavailable: chain check below still applies */ }
+    try {
+      const s = await api(
+        `/api/payment-status?id=${encodeURIComponent(req.id)}&to=${encodeURIComponent(req.address)}&amount=${encodeURIComponent(req.amount)}`
+      );
+      if (s.state === "paid") {
+        if (s.burnTxHash) setPaidHash(String(s.burnTxHash));
+        return "already-paid";
+      }
+      return s.state === "unpaid" ? "unpaid" : "check-failed";
+    } catch {
+      return "check-failed";
+    }
+  }
 
   useEffect(() => {
     if (!valid) return;
+    void checkLink().then(setLinkState);
     api(`/api/readiness?address=${encodeURIComponent(req.address)}&incoming=${encodeURIComponent(req.amount)}`)
       .then((r) => setReceiverReady(Boolean(r.ready)))
       .catch(() => setReceiverReady(null));
@@ -119,6 +152,20 @@ function PayInner() {
     setStage("paying");
     setBusy("Connecting MetaMask…");
     try {
+      // One-time check before anything moves. Unknown fails closed:
+      // better to ask for a retry than to risk paying twice.
+      const linkCheck = await checkLink();
+      setLinkState(linkCheck);
+      if (linkCheck === "already-paid") {
+        setStage("ready"); setBusy("");
+        setError("This payment link has already been paid. Do not pay it again — ask the receiver for a fresh link if they need another payment.");
+        return;
+      }
+      if (linkCheck === "check-failed") {
+        setStage("ready"); setBusy("");
+        setError("We could not check whether this link was already paid, so nothing moved. Wait a few seconds and try again.");
+        return;
+      }
       // Receiver must be ready before any money moves.
       const check = await api(`/api/readiness?address=${encodeURIComponent(req.address)}&incoming=${encodeURIComponent(req.amount)}`);
       if (!check.ready) {
@@ -148,6 +195,17 @@ function PayInner() {
         })) as string;
         await waitReceipt(p, approveHash);
       }
+      // Final one-time re-check immediately before the burn is submitted,
+      // narrowing the window where two payers could both pass.
+      const finalCheck = await checkLink();
+      if (finalCheck !== "unpaid") {
+        setLinkState(finalCheck);
+        setStage("ready"); setBusy("");
+        setError(finalCheck === "already-paid"
+          ? "This payment link has already been paid. Do not pay it again — ask the receiver for a fresh link if they need another payment."
+          : "We could not check whether this link was already paid, so nothing moved. Wait a few seconds and try again.");
+        return;
+      }
       setBusy(`Confirm in MetaMask: pay ${req.name} ${req.amount} USDC.`);
       const { to, data } = paymentCalldata(req);
       const hash = (await p.request({
@@ -155,6 +213,7 @@ function PayInner() {
         params: [{ from, to, data }],
       })) as string;
       setPayHash(hash);
+      try { if (req.id) window.localStorage.setItem(`arrivesafe-paid:${req.id}`, hash); } catch { /* chain check covers other browsers */ }
       await waitReceipt(p, hash);
       setStage("paid");
       setBusy("Paid. Delivery usually takes about 15–20 minutes.");
@@ -189,7 +248,26 @@ function PayInner() {
           Confirm in MetaMask on Base. The USDC lands in {req.name}&apos;s Stellar wallet —
           usually within about 20 minutes. ArriveSafe never holds your money.
         </p>
-        {receiverReady === false && stage === "ready" && (
+        {linkState === "already-paid" && stage === "ready" && (
+          <Verdict tone="ok" chip="Already paid" title="This link has already been paid">
+            <p>
+              Someone already paid {req.name} {req.amount} USDC with this link, so it cannot be
+              paid again. If {req.name} needs another payment, ask them for a fresh link.
+            </p>
+            {paidHash && <p><a href={`/receipt?burn=${encodeURIComponent(paidHash)}`}>See the receipt</a></p>}
+          </Verdict>
+        )}
+        {linkState === "check-failed" && stage === "ready" && (
+          <Verdict tone="warn" chip="Check failed" title="We could not check this link">
+            <p>To protect you from paying twice, payment is paused until the check works. Wait a few seconds, then tap Try the check again.</p>
+            <div className="btn-row">
+              <button onClick={() => { setLinkState("checking"); void checkLink().then(setLinkState); }}>
+                Try the check again
+              </button>
+            </div>
+          </Verdict>
+        )}
+        {receiverReady === false && stage === "ready" && linkState === "unpaid" && (
           <Verdict tone="warn" chip="Not ready yet" title={`${req.name}'s wallet is not ready yet`}>
             <p>Ask them to tap Get paid on ArriveSafe first, then send a fresh link. Do not pay yet — no money has moved.</p>
           </Verdict>
@@ -199,7 +277,8 @@ function PayInner() {
             <span key={s.id} className={stage === "received" || i < stageIdx ? "done" : i === stageIdx ? "on" : ""}>{s.label}</span>
           ))}
         </div>
-        {stage === "ready" && (
+        {stage === "ready" && linkState === "checking" && <Busy text="Checking this link has not been paid yet…" />}
+        {stage === "ready" && linkState === "unpaid" && (
           <div className="btn-row">
             <button className="primary" onClick={pay}>Pay {req.amount} USDC</button>
           </div>
