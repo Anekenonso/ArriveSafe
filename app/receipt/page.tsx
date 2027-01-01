@@ -15,6 +15,7 @@ import {
   stellarTx,
 } from "../ui";
 import { ProofList } from "../proofs";
+import { receiptAction } from "@/lib/completion";
 
 type Json = Record<string, unknown>;
 
@@ -35,23 +36,63 @@ function Receipt() {
   const [readiness, setReadiness] = useState<Json | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(burn || address));
+  // Plain delivery state while this page finishes the payment itself.
+  const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     (async () => {
       try {
-        if (burn) {
+        if (address && !burn) {
+          const r = await fetch(`/api/readiness?address=${encodeURIComponent(address)}`);
+          if (!cancelled) setReadiness(await r.json());
+          return;
+        }
+        if (!burn) return;
+        // Opening the receipt finishes delivery. The payer may have closed
+        // the Pay page long ago; this page polls the payment and, the moment
+        // it is attested but not yet landed, asks ArriveSafe to complete it.
+        // Repeating that ask is safe: it can never pay twice.
+        for (let attempt = 0; attempt < 120 && !cancelled; attempt++) {
           const r = await fetch(`/api/arrival?burnTxHash=${encodeURIComponent(burn)}`);
           const d = await r.json();
           if (!r.ok) throw new Error(d.error || "Arrival lookup failed");
+          if (cancelled) return;
           setArrival(d);
           if (d.readiness) setReadiness(d.readiness);
-        } else if (address) {
-          const r = await fetch(`/api/readiness?address=${encodeURIComponent(address)}`);
-          setReadiness(await r.json());
+          setLoading(false);
+          const action = receiptAction({
+            status: String(d.status || ""),
+            paramsOk: Boolean((d.decoded as Json | null)?.paramsOk),
+            landed: Boolean((d.landed as Json | null)?.hash),
+          });
+          if (action === "received" || action === "blocked") return;
+          if (action === "finish") {
+            setFinishing(true);
+            try {
+              const m = await fetch("/api/mint", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ burnTxHash: burn }),
+              });
+              const md = await m.json();
+              if (m.ok && md.hash && !cancelled) {
+                // Show Received from the confirmed mint, then let the next
+                // poll fill in the full public proof around it.
+                setArrival((prev) => prev ? { ...prev, landed: { hash: md.hash }, landedLookup: "found" } : prev);
+                setFinishing(false);
+                continue;
+              }
+            } catch { /* finishing is retry-safe; the loop asks again */ }
+            if (!cancelled) setFinishing(false);
+          }
+          await sleep(15000);
         }
-      } catch (e) { setError((e as Error).message); }
-      finally { setLoading(false); }
+      } catch (e) { if (!cancelled) setError((e as Error).message); }
+      finally { if (!cancelled) setLoading(false); }
     })();
+    return () => { cancelled = true; };
   }, [burn, address]);
 
   const decoded = (arrival?.decoded || null) as Json | null;
@@ -126,8 +167,8 @@ function Receipt() {
     title: "mint_and_forward (same nonce)", state: "wait", stateLabel: "Not landed yet",
     body: <p>
       No mint carrying this burn&apos;s message was found in the recipient&apos;s recent Stellar
-      history. If the recipient is ready, complete it from the homepage — the attestation does
-      not expire.
+      history yet. Opening this receipt finishes delivery on its own — keep it open, or
+      reopen it any time. The attestation does not expire.
     </p>,
   });
   else if (burn && decoded && arrival?.landedLookup === "unknown") steps.push({
@@ -190,11 +231,13 @@ function Receipt() {
           </div>
         )}
         {steps.length > 0 && !loading && (
-          <Verdict tone={landed ? "ok" : "warn"} chip={landed ? "Received" : "In progress"}
-            title={landed && decoded ? `${String(decoded.amountUsdc)} USDC received` : landed ? "Payment received" : "Payment not received yet"}>
+          <Verdict tone={landed ? "ok" : "warn"} chip={landed ? "Received" : finishing ? "Finishing delivery" : "On its way"}
+            title={landed && decoded ? `${String(decoded.amountUsdc)} USDC received` : landed ? "Payment received" : finishing ? "Almost there" : "Payment not received yet"}>
             <p>{landed
               ? "The money is in the receiver's Stellar wallet. Public proof is under Details below."
-              : "Delivery usually takes about 15–20 minutes. This payment is delayed, not lost — check again shortly."}</p>
+              : finishing
+                ? "ArriveSafe is finishing delivery to the receiver's wallet now. Keep this page open a moment — no wallet or action needed from you."
+                : "Delivery usually takes about 15–20 minutes. This page checks on its own and finishes delivery when the payment is ready — keep it open, or reopen it any time. Delayed, not lost."}</p>
           </Verdict>
         )}
         {steps.length > 0 && (

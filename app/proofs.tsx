@@ -7,7 +7,7 @@ interface Payment { hash: string; receivedAt: string | null; walletShort: string
 /* Recent completed payments, read from the chain by /api/proofs.
    Nothing is hardcoded: a payment appears here once it has landed.
    Plain and private: date + shortened wallet only, no amounts or names. */
-export function ProofList() {
+export function ProofList({ limit }: { limit?: number } = {}) {
   const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [payments, setPayments] = useState<Payment[]>([]);
   useEffect(() => {
@@ -26,7 +26,7 @@ export function ProofList() {
     return <p className="proof-note">Recent payments could not be loaded just now. Refresh in a moment — completed payments appear here on their own.</p>;
   return (
     <ul className="proof-list">
-      {payments.map((p) => (
+      {(limit ? payments.slice(0, limit) : payments).map((p) => (
         <li key={p.hash}>
           <span className="proof-state">Received</span>
           <span className="proof-meta">

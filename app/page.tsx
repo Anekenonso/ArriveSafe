@@ -67,7 +67,8 @@ export default function Home() {
         <div>
           <h2>Proof it works</h2>
           <p>Real people have completed real payments through ArriveSafe. Recent completed payments appear here on their own — check any of them yourself.</p>
-          <ProofList />
+          <ProofList limit={3} />
+          <p className="proof-all"><a href="/receipt">See all receipts <IconArrowRight size={14} /></a></p>
         </div>
       </section>
 

@@ -1332,6 +1332,8 @@ details.fold summary .sub {
 .proof-state { font-weight: 600; color: var(--accent, #177245); }
 .proof-meta { color: var(--ink-2); font-family: var(--font-mono, monospace); font-size: 13px; }
 .proof-list a { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; font-weight: 500; }
+.proof-all { margin: 14px 0 0; font-weight: 600; }
+.proof-all a { display: inline-flex; gap: 6px; align-items: center; }
 .proof-note { display: flex; gap: 8px; align-items: center; }
 
 /* ---------- footer ---------- */

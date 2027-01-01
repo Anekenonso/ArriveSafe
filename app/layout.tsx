@@ -86,7 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="site-footer-in">
             <span className="footer-brand"><BrandMark /><span><Wordmark /> · First USDC, landed.</span></span>
             <nav className="footer-links" aria-label="Proof and source">
-              <a href="/#proof">Proof receipt</a>
+              <a href="/receipt">Proof receipts</a>
               <a href="https://github.com/Anekenonso/ArriveSafe" target="_blank" rel="noreferrer">GitHub</a>
             </nav>
           </div>
