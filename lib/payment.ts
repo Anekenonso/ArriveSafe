@@ -1,4 +1,5 @@
 import { burnParameters } from "./cctp";
+import { validRequestId } from "./onetime";
 import { BASE_TOKEN_MESSENGER_V2, BASE_USDC } from "./constants";
 
 // Plain payment-link helpers. The link carries only what the sender must see
@@ -10,6 +11,7 @@ export interface PaymentRequest {
   name: string;
   address: string;
   amount: string; // USDC, decimal string
+  id?: string; // one-time request id (new links always carry one)
 }
 
 export const MIN_PAYMENT_USDC = 1;
@@ -33,7 +35,8 @@ export function validPaymentRequest(p: Partial<PaymentRequest>): p is PaymentReq
   return Boolean(
     p.name && cleanName(p.name) &&
     p.address && /^G[A-Z2-7]{55}$/.test(p.address.trim()) &&
-    p.amount && parseAmountUsdc(p.amount) !== null
+    p.amount && parseAmountUsdc(p.amount) !== null &&
+    (p.id === undefined || p.id === "" || validRequestId(p.id))
   );
 }
 
@@ -42,6 +45,7 @@ export function paymentLink(origin: string, p: PaymentRequest): string {
     to: p.address.trim(),
     name: cleanName(p.name),
     amount: p.amount.trim(),
+    ...(p.id ? { id: p.id } : {}),
   });
   return `${origin.replace(/\/$/, "")}/pay?${q.toString()}`;
 }
@@ -69,7 +73,7 @@ export function erc20ApproveExact(amountSubunits: bigint): string {
 export function paymentCalldata(p: PaymentRequest): { to: string; data: string; amountSubunits: bigint } {
   const amountSubunits = parseAmountUsdc(p.amount);
   if (amountSubunits === null) throw new Error("Amount must be between 1 and 10,000 USDC.");
-  const params = burnParameters(p.address.trim(), p.amount.trim());
+  const params = burnParameters(p.address.trim(), p.amount.trim(), p.id || undefined);
   const a = params.call.args;
   const hook = String(a.hookData).replace(/^0x/, "");
   const hookBytes = hook.length / 2;
