@@ -18,9 +18,9 @@ export default function Home() {
             <a className="btn-primary btn-link" href="#get-paid">Get paid</a>
             <a className="btn-link secondary" href="#how">How it works</a>
           </div>
-          <p className="meta-line">Free for the receiver · You stay in control · Real payments already completed on mainnet</p>
+          <p className="meta-line">Free for the receiver · You stay in control · Real payments already completed</p>
         </div>
-        <div className="journey" aria-label="How a payment works">
+        <div className="journey" id="how" aria-label="How a payment works">
           <div className="journey-head">
             <span className="t">One payment, start to finish</span>
             <span className="route-tag">Base → Stellar</span>
@@ -31,7 +31,7 @@ export default function Home() {
             <li><span className="j-dot">3</span><span className="j-body"><b>They tap Pay</b><span>They confirm in MetaMask on Base</span></span><span className="j-state pending">Sender</span></li>
             <li><span className="j-dot">4</span><span className="j-body"><b>Received</b><span>USDC lands in your Stellar wallet, usually within about 20 minutes</span></span><span className="j-state">Done</span></li>
           </ol>
-          <p className="journey-foot">Nobody needs to buy XLM first, and ArriveSafe never holds your money.</p>
+          <p className="journey-foot">You do not need to buy anything first, and ArriveSafe never holds your money.</p>
         </div>
       </section>
 
@@ -47,7 +47,7 @@ export default function Home() {
         <GetPaid />
       </section>
 
-      <section className="card" id="how">
+      <section className="card" id="pay">
         <div className="card-head">
           <span className="step-num">2</span>
           <div>
@@ -65,7 +65,7 @@ export default function Home() {
       <section className="receipt-cta">
         <div>
           <h2>Proof it works</h2>
-          <p>Real users have completed real mainnet payments through ArriveSafe. Every step is public — check it yourself.</p>
+          <p>Real users have completed real payments through ArriveSafe. Every step is public — check it yourself.</p>
         </div>
         <a className="btn-primary btn-link" href="/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701">
           <span>See the receipt</span>

@@ -116,6 +116,7 @@ export function IconReceipt({ size = 20, className }: IconProps) {
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <button
       type="button"
@@ -124,13 +125,18 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
+          setFailed(false);
           setDone(true);
           setTimeout(() => setDone(false), 1600);
-        } catch { /* clipboard unavailable; the value stays visible/selectable */ }
+        } catch {
+          setDone(false);
+          setFailed(true);
+          setTimeout(() => setFailed(false), 3000);
+        }
       }}
     >
       {done ? <IconCheck size={14} /> : <IconCopy size={14} />}
-      <span>{done ? "Copied" : label}</span>
+      <span aria-live="polite">{done ? "Copied" : failed ? "Copy failed — long-press the text to copy" : label}</span>
     </button>
   );
 }
