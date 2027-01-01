@@ -8,9 +8,11 @@ A new MetaMask Stellar wallet cannot receive USDC yet, and Circle does not finis
 
 **Live app:** https://arrive-safe.vercel.app/
 
-**Mainnet receipt:** https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701
+**Receipts:** https://arrive-safe.vercel.app/receipt — recent completed
+payments appear there automatically from the chain; nothing is added by hand.
 
-**Demo (40 seconds):** [ArriveSafe: First USDC landed — https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
+**Demo (40 seconds, landing proof):** [ArriveSafe: First USDC landed — https://youtu.be/KjKhsBMGkh0](https://youtu.be/KjKhsBMGkh0)
+The live app above is the current plain **Get paid → Pay → Received** journey.
 
 <p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
 
@@ -30,10 +32,15 @@ has been paid it cannot be paid again: reopening it shows **Already paid**
 with its receipt. The **Receipt** page lists recent completed payments
 automatically from the chain — nothing is added by hand.
 
-Judges without a wallet: open the live app and the proof receipt below;
-every step links to a public explorer.
+Judges without a wallet: open the live app, then **Receipt** in the
+navigation (or **Proof receipts** in the footer). The homepage shows the
+latest few completed payments; the receipts page is the full automatic list.
+Every payment links to public proof you can check yourself.
 
-## The receipt
+<details>
+<summary><strong>Details — technical proof and how it works underneath</strong></summary>
+
+## The first receipt, step by step
 
 Proven on Stellar mainnet, 26 Dec 2026, with a recipient person whose
 MetaMask Stellar address had never existed on-ledger. The recipient was
@@ -57,8 +64,8 @@ ever holding XLM.
 | Recipient USDC balance after | Credited in full ([account](https://stellar.expert/explorer/public/account/GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG)) |
 | Full chain, one page | [Receipt](https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) — burn → attestation → simulation → activation → mint → balance, each explorer-linked |
 
-Already-landed detection is part of the proof, not a nicety: paste the burn
-hash above into section 2 and ArriveSafe finds the mint transaction by
+Already-landed detection is part of the proof, not a nicety: open that
+payment's receipt link and ArriveSafe finds the mint transaction by
 matching the burn's exact CCTP message bytes on-chain, then says plainly
 that this USDC already arrived. Simulation failure alone never counts as
 landed — a genuinely failing mint fails simulation too.
@@ -123,12 +130,17 @@ Removal test: without CCTP-on-Stellar's forwarder and CAP-33 sponsored
 reserves, this product does not exist. MetaMask is the address and the signer,
 not a second hero primitive.
 
+</details>
+
 ## Who it is for, and the money line
 
-Anyone whose first Stellar address came from MetaMask and whose first USDC is
-bridging in — self-bridge today, cooperative recipient (family, freelancer,
-vendor) next. Sponsorship costs ~1.5 XLM locked per activation. V1 is free
-and capped, with no named users and no revenue yet; the revenue line is a
+Anyone who wants to be paid in USDC on Stellar — family, freelancers,
+vendors — including people whose MetaMask Stellar wallet is brand new, and
+the people paying them from Base. Real people have requested and paid
+through the plain journey (1 Jan 2027), including a receiver new to crypto;
+completed payments appear on the receipts page on their own once they land.
+Sponsorship costs ~1.5 XLM locked per activation. V1 is free
+and capped, with no revenue yet; the revenue line is a
 small completion fee deducted from the arrival or integrator-paid sponsorship (bridges already charge for relaying;
 readiness is the part nobody sells). We do not pretend free-forever.
 
@@ -178,17 +190,17 @@ readiness is the part nobody sells). We do not pretend free-forever.
 
 | Who | Already does | Does not do |
 | --- | --- | --- |
-| Xebra / LI.FI | CCTP bridging, relay, hard precheck | Refuse unready recipients; never ready them |
-| Veil / Klyro | Sponsored accounts, CCTP deposit | Own wallet only; no arbitrary external MetaMask `G…` |
-| Ferryline | Preflight + relay SDK, register-by-hash | Pre-alpha, integrator-facing, sponsorship spec'd not shipped, no consumer flow |
-| SODAX | Sponsored activation API | Gated B2B, activation only, no CCTP completion |
-| Soroswap bridge API | Readiness check | Refuses unready accounts instead of readying them |
-| SEP-61 draft | Standardises sponsored trustline onboarding | A draft, not a product — validates the problem |
+| sendstables | Near-exact flow for the sender's own wallet | Another person's address must already be activated and trust USDC |
+| Xebra | Readiness check + CCTP relay to Stellar | Blocks unready accounts instead of readying them |
+| LOBSTR / Beans / SODAX | Sponsored activation/trustline inside their own flows | No arbitrary-recipient CCTP completion found |
+| LI.FI / Varial | Cross-chain deposits in progress | Not shipped for this flow when checked (17 Dec 2026) |
+| Circle Forwarding | Finishes CCTP delivery on some chains | Still does not deliver into Stellar; `CctpForwarder` required |
 
-The seam: nobody readies an arbitrary unactivated/no-trustline MetaMask `G…`
-and completes its CCTP mint in one consumer flow, with zero new wallet to
-adopt. Components exist elsewhere; the finished loop for the address users
-already have does not.
+The seam (checked 1 Jan 2027): no exact live competitor found for a separate
+fresh `G…` recipient — readiness check, sponsored activation/trustline with
+the recipient signing, then inbound CCTP mint completion, no XLM needed by
+the receiver. Components exist elsewhere; the finished loop for the address
+users already have does not.
 
 ## Run it
 
@@ -218,10 +230,13 @@ PUBNET-only, and there is no testnet configuration anywhere in this codebase.
 ### Repository structure
 
 ```
-app/page.tsx            homepage: Get paid + plain journey
-app/pay/page.tsx        sender Pay page: Paid → On its way → Received
-app/plain.tsx           receiver Get paid flow
-app/receipt/page.tsx    explorer-linked proof chain
+app/page.tsx            homepage: Get paid + plain journey + latest proof
+app/pay/page.tsx        sender Pay page: Paying → Paid → On its way → Received
+app/plain.tsx           receiver Get paid flow (explicit connect + address check)
+app/proofs.tsx          automatic completed-payments list (no hardcoding)
+app/receipt/page.tsx    recent receipts + per-payment explorer-linked proof
+app/api/proofs          recent completed payments, read from the chain
+app/api/payment-status  one-time link already-paid check
 app/api/readiness       live Horizon diagnosis
 app/api/arrival         Iris fetch + decode + readiness + simulation
 app/api/sponsor/*       CAP-33 build/submit + fallback create/trustline
@@ -230,6 +245,8 @@ lib/constants.ts        verified addresses, with primary-doc sources
 lib/cctp.ts             message/hook decoding, burn-parameter generation
 lib/readiness.ts        diagnosis state machine
 lib/landed.ts           already-landed mint/activation matching by message bytes
+lib/proofs.ts           completed-payment extraction from relayer history
+lib/onetime.ts          one-time payment-link request ids
 lib/errors.ts           plain-language error mapping (no raw JSON/XDR to users)
 lib/server.ts           sponsor caps, envelope verification, relay
 tests/                  encoding/decoding, landed-detection, error-mapping tests
