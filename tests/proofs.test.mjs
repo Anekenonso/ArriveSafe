@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert";
-import { completedPayments } from "../.test-build/proofs.js";
+import { completedPayments, mintReceipt } from "../.test-build/proofs.js";
 const RECIPIENT = "GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG";
 const ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
 const mintOp = {
@@ -42,4 +42,9 @@ test("failed, duplicate and non-mint operations never appear", () => {
   assert.equal(completedPayments([{...mintOp, transaction_successful:false}]).length, 0);
   assert.equal(completedPayments([mintOp, mintOp]).length, 1);
   assert.equal(completedPayments([{type:"payment",transaction_hash:"aa",transaction_successful:true}]).length, 0);
+});
+
+test("mintReceipt verifies real mint, rejects other hash", () => {
+  assert.equal(mintReceipt([mintOp], mintOp.transaction_hash).wallet, RECIPIENT);
+  assert.equal(mintReceipt([mintOp], "0".repeat(64)), null);
 });

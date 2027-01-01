@@ -17,6 +17,7 @@ import {
 } from "../ui";
 import { ProofList } from "../proofs";
 import { receiptAction } from "@/lib/completion";
+import { parseReceiptLookup } from "@/lib/receipt-lookup";
 
 type Json = Record<string, unknown>;
 
@@ -36,7 +37,8 @@ function Receipt() {
   const [arrival, setArrival] = useState<Json | null>(null);
   const [readiness, setReadiness] = useState<Json | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(Boolean(burn || address));
+  const [loading, setLoading] = useState(Boolean(burn || address || mint));
+  const [mintPayment, setMintPayment] = useState<Json | null>(null);
   // Plain delivery state while this page finishes the payment itself.
   const [finishing, setFinishing] = useState(false);
   const [lookup, setLookup] = useState("");
@@ -47,6 +49,13 @@ function Receipt() {
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     (async () => {
       try {
+        if (mint && !burn) {
+          const r = await fetch(`/api/receipt?mint=${encodeURIComponent(mint)}`);
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || "We could not check that receipt just now.");
+          if (!cancelled) setMintPayment(d.payment);
+          return;
+        }
         if (address && !burn) {
           const r = await fetch(`/api/readiness?address=${encodeURIComponent(address)}`);
           if (!cancelled) setReadiness(await r.json());
@@ -96,16 +105,16 @@ function Receipt() {
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [burn, address]);
+  }, [burn, address, mint]);
 
   const decoded = (arrival?.decoded || null) as Json | null;
-  const recipient = String(decoded?.forwardRecipient || address || "");
+  const recipient = String(decoded?.forwardRecipient || mintPayment?.wallet || address || "");
   const simulation = (arrival?.simulation || null) as Json | null;
   // Mint and activation are looked up on-chain from the burn hash alone
   // (exact message-byte match); URL params remain as an explicit override.
   const landedMint = (arrival?.landed || null) as Json | null;
   const foundActivation = (arrival?.activation || null) as Json | null;
-  const mintHash = mint || String(landedMint?.hash || "");
+  const mintHash = String(landedMint?.hash || mintPayment?.hash || "");
   const activationHash = activation || String(foundActivation?.hash || "");
   const landed = Boolean(mintHash);
   const recipientView = readiness
@@ -161,8 +170,8 @@ function Receipt() {
       <p><HashChip value={mintHash} href={stellarTx(mintHash)} linkLabel="Stellar explorer" /></p>
       <p>
         Circle does not relay CCTP mints to Stellar; ArriveSafe relayed this one
-        {landedMint?.createdAt ? ` on ${new Date(String(landedMint.createdAt)).toUTCString()}` : ""}.
-        Matched on-chain by the burn&apos;s exact message bytes, not by timing or guesswork.
+        {(landedMint?.createdAt || mintPayment?.receivedAt) ? ` on ${new Date(String(landedMint?.createdAt || mintPayment?.receivedAt)).toUTCString()}` : ""}.
+        {burn ? " Matched on-chain by the burn's exact message bytes, not by timing or guesswork." : " Checked on-chain: this delivery credited the receiver wallet below."}
       </p>
     </>,
   });
@@ -202,7 +211,9 @@ function Receipt() {
           <p className="lede">
             {landed && decoded
               ? `${String(decoded.amountUsdc)} USDC arrived in the receiver's Stellar wallet.`
-              : "This page shows where a payment has reached. No wallet needed to check it."}
+              : landed && mintPayment
+                ? `Received${mintPayment.receivedAt ? ` on ${new Date(String(mintPayment.receivedAt)).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""} in wallet ${String(mintPayment.walletShort)}.`
+                : "This page shows where a payment has reached. No wallet needed to check it."}
           </p>
           <p className="meta-line">
             {steps.length > 0 ? "Public proof under Details · No wallet needed" : "Latest completed payments · No wallet needed"}
@@ -231,18 +242,16 @@ function Receipt() {
             <ProofList limit={20} />
             <div className="receipt-lookup">
               <label htmlFor="receipt-lookup">Check your own payment</label>
-              <p className="hint">Paste your receipt link, or the payment reference from Base (starts with 0x).</p>
+              <p className="hint">Paste your receipt link, or a payment reference from Base (0x…) or Stellar.</p>
               <div className="field">
-                <input id="receipt-lookup" value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Receipt link or 0x…" autoComplete="off" />
+                <input id="receipt-lookup" value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Receipt link or payment reference" autoComplete="off" />
                 <button type="button" className="secondary" onClick={() => {
-                  const value = lookup.trim();
-                  let burnHash = value;
-                  try { burnHash = new URL(value).searchParams.get("burn") || value; } catch {}
-                  if (!/^0x[0-9a-fA-F]{64}$/.test(burnHash)) {
+                  const parsed = parseReceiptLookup(lookup);
+                  if (!parsed) {
                     setLookupError("That does not look like a receipt link or payment reference. Check it and try again — nothing has moved.");
                     return;
                   }
-                  window.location.href = `/receipt?burn=${burnHash}`;
+                  window.location.href = `/receipt?${parsed.kind}=${parsed.hash}`;
                 }}>Check payment</button>
               </div>
               {lookupError && <p className="hint warn" role="alert">{lookupError}</p>}
