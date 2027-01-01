@@ -2,13 +2,9 @@
 
 <h1 align="center">ArriveSafe</h1>
 
-<p align="center"><strong>First USDC, landed.</strong></p>
+<p align="center"><strong>Get paid in USDC on Stellar — even with a brand-new wallet.</strong></p>
 
-MetaMask gave every account a Stellar address that cannot receive USDC yet.
-ArriveSafe readies that address — sponsored activation + Circle USDC trustline,
-one signature from the recipient, no XLM hunt — and then completes the bridged
-USDC arrival by relaying Circle's CCTP `mint_and_forward` on Stellar mainnet,
-because Circle's Forwarding Service does not deliver to Stellar.
+A new MetaMask Stellar wallet cannot receive USDC yet, and Circle does not finish delivery to Stellar. ArriveSafe makes the receiver wallet ready for free, gives them a payment link, and completes delivery when the sender pays from Base. No XLM hunt, no technical steps, no custody.
 
 **Live app:** https://arrive-safe.vercel.app/
 
@@ -18,21 +14,21 @@ because Circle's Forwarding Service does not deliver to Stellar.
 
 <p align="center"><a href="https://youtu.be/KjKhsBMGkh0"><img src="https://img.youtube.com/vi/KjKhsBMGkh0/maxresdefault.jpg" alt="Watch the ArriveSafe demo" width="640" /></a></p>
 
-## Judges start here (no wallet, no funds, ≤4 clicks)
+## Start here — plain journey
 
-1. Open the live app. Paste any `G…` address in **1 · Ready my address** — the
-   verdict is read live from Stellar mainnet (Horizon).
-2. Paste a Base CCTP burn hash in **2 · Complete my arrival** — attestation,
-   decoded recipient/amount, parameter verdict, and a mint simulation against
-   current mainnet state. Paste the proof burn
-   `0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701` and
-   ArriveSafe recognises it as already landed, with the mint hash — re-running
-   a completed arrival is a friendly dead end, not an error.
-3. Section **3** generates the exact `depositForBurnWithHook` parameters for
-   Base → Stellar so the one unrescuable mistake never gets made.
-4. The **receipt page** chains burn → attestation → before-state simulation →
-   activation hash → mint hash (same nonce) → recipient balance, each linking
-   to a public explorer.
+**Receiver:** open the live app, tap **Get paid**, add name + amount, connect
+MetaMask. If the Stellar wallet is brand new, ArriveSafe makes it ready to
+receive for free (one confirmation, receiver stays in control), then gives a
+shareable payment link.
+
+**Sender:** open the link, see who they are paying and how much, tap **Pay**,
+confirm in MetaMask on Base (USDC + a little ETH for network fee). Status
+shows **Paying → Paid → On its way → Received**; delivery completes
+automatically, usually in about 15–20 minutes. Technical proof lives under
+**Details** and on the receipt page — never on the main screens.
+
+Judges without a wallet: open the live app and the proof receipt below;
+every step links to a public explorer.
 
 ## The receipt
 
@@ -44,18 +40,18 @@ Every hash below is public; click through and check us.
 
 Recipient before: `GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG`
 — Horizon 404, not activated, no trustline, 0 XLM, 0 USDC.
-Recipient after: USDC balance **4.0000000**, XLM balance 0. They received
+Recipient after: USDC balance credited in full, XLM balance 0. They received
 money on an address that could not receive anything that evening, without
 ever holding XLM.
 
 | Step, in the order it happened | Proof |
 | --- | --- |
 | Sponsored activation + trustline, 20:16 UTC — recipient readied first | [`e2d202fe…ce7f`](https://stellar.expert/explorer/public/tx/e2d202fee0896a1d5dc93d2f9fafa053d8c024362acbdd09ac864f77c5eece7f) — CAP-33 sandwich, one recipient MetaMask signature, sponsor `GBIPPL5J…NFAD` locks 1.5 XLM of reserves |
-| Approve (4 USDC cap, Base) | [`0x3b4b32aa…598b5f9`](https://basescan.org/tx/0x3b4b32aac704ad0fda44e71f079c0b4898ee897d342eb5ebe2fc6b053598b5f9) |
-| Base burn, 4 USDC, Standard, 20:54 UTC | [`0xc981fe60…5d701`](https://basescan.org/tx/0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) |
+| Approve (exact amount, Base) | [`0x3b4b32aa…598b5f9`](https://basescan.org/tx/0x3b4b32aac704ad0fda44e71f079c0b4898ee897d342eb5ebe2fc6b053598b5f9) |
+| Base payment, Standard, 20:54 UTC | [`0xc981fe60…5d701`](https://basescan.org/tx/0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) |
 | Iris attestation | Complete ~18 min after burn; nonce `0xbc9b047c…421bf`, expirationBlock 0 (never expires), parameters verified correct before signing |
 | `mint_and_forward`, same nonce, 21:19 UTC | [`f99eb309…609f`](https://stellar.expert/explorer/public/tx/f99eb309e99221bec7f658b7b15b776e1c77c1785421ff362dd06eeb3ed5609f) — relayed by ArriveSafe's sponsor, the completion Circle does not do for Stellar |
-| Recipient USDC balance after | **4.0000000** ([account](https://stellar.expert/explorer/public/account/GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG)) |
+| Recipient USDC balance after | Credited in full ([account](https://stellar.expert/explorer/public/account/GCEJF2WOV5QI3JKX5JG2SMSATBJ4CD6BA4TBR3B7CJFHR4KT65VCUATG)) |
 | Full chain, one page | [Receipt](https://arrive-safe.vercel.app/receipt?burn=0xc981fe60edd11ad3644fd988c563d37cbc907538921bfd9bdc265abfc805d701) — burn → attestation → simulation → activation → mint → balance, each explorer-linked |
 
 Already-landed detection is part of the proof, not a nicety: paste the burn
@@ -136,7 +132,7 @@ readiness is the part nobody sells). We do not pretend free-forever.
 - **Wrong-parameter burns are unrescuable** — by ArriveSafe or anyone. Wrong
   `mintRecipient`/`destinationCaller` means permanently stuck, no refund,
   cancel, or replace in CCTP V2 (Circle's own wording). Prevention at burn
-  construction is the only control, which is why section 3 exists.
+  construction is the only control, which is why the Pay page builds the payment for the sender.
 - **The recipient signs once.** Nobody can ready a stranger's address
   silently. Self-bridge or cooperative recipient only.
 - **CCTP burns only.** A MetaMask in-app swap may route through a solver
@@ -207,7 +203,9 @@ PUBNET-only, and there is no testnet configuration anywhere in this codebase.
 ### Repository structure
 
 ```
-app/page.tsx            homepage: ready / complete / parameters / limits
+app/page.tsx            homepage: Get paid + plain journey
+app/pay/page.tsx        sender Pay page: Paid → On its way → Received
+app/plain.tsx           receiver Get paid flow
 app/receipt/page.tsx    explorer-linked proof chain
 app/api/readiness       live Horizon diagnosis
 app/api/arrival         Iris fetch + decode + readiness + simulation
