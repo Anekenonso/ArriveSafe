@@ -22,14 +22,14 @@ const ibmPlexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://arrive-safe.vercel.app"),
-  title: "ArriveSafe — first USDC, landed",
-  description: "Your first USDC to Stellar is stuck before it starts: the address cannot receive it and Circle does not relay the mint. ArriveSafe readies the address (sponsored activation + trustline, one signature) and completes the arrival on Stellar mainnet.",
+  title: "ArriveSafe — get paid in USDC on Stellar",
+  description: "Get paid in USDC on Stellar even if your MetaMask wallet is brand new. ArriveSafe makes your wallet ready for free; the sender just opens your link and taps Pay.",
   icons: {
     icon: [{ url: "/brand/favicon.svg", type: "image/svg+xml" }],
   },
   openGraph: {
     title: "ArriveSafe — first USDC, landed",
-    description: "Your first USDC to Stellar is stuck before it starts. ArriveSafe readies the address and lands the money.",
+    description: "Get paid in USDC on Stellar, even with a brand-new wallet. Share a link; they tap Pay.",
     url: "https://arrive-safe.vercel.app",
     siteName: "ArriveSafe",
     type: "website",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "ArriveSafe — first USDC, landed",
-    description: "Your first USDC to Stellar is stuck before it starts. ArriveSafe readies the address and lands the money.",
+    description: "Get paid in USDC on Stellar, even with a brand-new wallet. Share a link; they tap Pay.",
   },
 };
 
@@ -71,9 +71,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="site-header-in">
             <a className="brand" href="/" aria-label="ArriveSafe home"><BrandMark /><Wordmark /></a>
             <nav className="site-nav" aria-label="Flows">
-              <a href="/#ready">Ready address</a>
-              <a href="/#complete">Complete arrival</a>
-              <a href="/#params">Burn parameters</a>
+              <a href="/#get-paid">Get paid</a>
+              <a href="/#how">How it works</a>
               <a className="nav-cta" href="/receipt">Receipt</a>
               <span className="net-status">
                 <span className="net-dot" aria-hidden="true" />

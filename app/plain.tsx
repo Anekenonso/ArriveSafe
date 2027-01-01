@@ -1,0 +1,96 @@
+"use client";
+import { useState } from "react";
+import { NETWORK_PASSPHRASE } from "@/lib/constants";
+import { cleanName, parseAmountUsdc, paymentLink } from "@/lib/payment";
+import { Busy, CopyButton, Verdict } from "./ui";
+
+export type Json = Record<string, unknown> & { error?: string };
+
+export async function api(path: string, init?: RequestInit): Promise<Json> {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  const data = (await res.json()) as Json;
+  if (!res.ok) throw new Error(String(data.error || "That did not go through and nothing moved. It is safe to try again."));
+  return data;
+}
+
+export async function connectStellar(): Promise<string> {
+  const { MetaMaskStellarAdapter } = await import("@metamask/connect-stellar");
+  const adapter = new MetaMaskStellarAdapter();
+  const { address, error } = await adapter.requestAccess();
+  if (error || !address)
+    throw new Error("MetaMask did not share a Stellar wallet. Open MetaMask, make sure Stellar is turned on, then try again.");
+  return address;
+}
+
+/* Make a fresh wallet able to receive USDC. Free for the receiver:
+   ArriveSafe covers the setup cost, receiver confirms once in MetaMask
+   and stays in full control. Reuses the proven sponsored-setup engine. */
+export async function makeWalletReady(address: string, onStatus: (s: string) => void): Promise<void> {
+  const check = await api(`/api/readiness?address=${encodeURIComponent(address)}`);
+  if (check.ready) return;
+  onStatus("One confirmation in MetaMask makes your wallet ready to receive. It is free, and you stay in control.");
+  const built = await api("/api/sponsor/build", { method: "POST", body: JSON.stringify({ address }) });
+  const { MetaMaskStellarAdapter } = await import("@metamask/connect-stellar");
+  const adapter = new MetaMaskStellarAdapter();
+  const { signedTxXdr, error } = await adapter.signTransaction(String(built.xdr), {
+    networkPassphrase: NETWORK_PASSPHRASE,
+    address,
+  });
+  if (error || !signedTxXdr) throw new Error("MetaMask did not confirm, so nothing changed. You can try again.");
+  onStatus("Setting up your wallet…");
+  await api("/api/sponsor/submit", {
+    method: "POST",
+    body: JSON.stringify({ signedXdr: signedTxXdr, address, nonce: built.nonce }),
+  });
+  const after = await api(`/api/readiness?address=${encodeURIComponent(address)}`);
+  if (!after.ready) throw new Error("Your wallet is nearly ready. Wait a few seconds and tap Get paid again.");
+}
+
+export function GetPaid() {
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState("");
+  const [link, setLink] = useState("");
+  const [error, setError] = useState("");
+
+  async function start() {
+    setError("");
+    setLink("");
+    if (!cleanName(name)) return setError("Add your name so the sender knows who they are paying.");
+    if (parseAmountUsdc(amount) === null) return setError("Enter an amount between 1 and 10,000 USDC.");
+    setBusy("Connecting MetaMask…");
+    try {
+      const address = await connectStellar();
+      await makeWalletReady(address, setBusy);
+      setLink(paymentLink(window.location.origin, { name, address, amount }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div>
+      <label htmlFor="gp-name">Your name</label>
+      <input id="gp-name" placeholder="e.g. Ada" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      <label htmlFor="gp-amount">Amount (USDC)</label>
+      <input id="gp-amount" placeholder="e.g. 25" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <div className="btn-row">
+        <button className="primary" onClick={start} disabled={Boolean(busy)}>
+          {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "Get paid"}
+        </button>
+      </div>
+      {busy && <Busy text={busy} />}
+      {error && <p className="hint warn" role="alert">{error}</p>}
+      {link && (
+        <Verdict tone="ok" chip="Ready" title="Your wallet is ready"
+          action={<div className="btn-row"><CopyButton text={link} label="Copy payment link" /></div>}>
+          <p>Send this link to the person paying you:</p>
+          <p className="pay-link mono">{link}</p>
+          <p className="small">They pay from MetaMask. The USDC lands in your Stellar wallet — you do not need to buy anything first.</p>
+        </Verdict>
+      )}
+    </div>
+  );
+}
