@@ -134,17 +134,17 @@ function Receipt() {
     body: <p>The mint lookup could not run just now, so this page makes no claim either way. Refresh in a moment.</p>,
   });
   if (recipient) steps.push({
-    title: "Recipient now",
+    title: "Receiver wallet",
     state: readiness?.ready || landed ? "done" : "info",
-    stateLabel: landed ? "Landed" : recipientView ? recipientView.chip : "Account",
+    stateLabel: landed ? "Received" : recipientView ? recipientView.chip : "Account",
     body: <>
       <p><HashChip value={recipient} href={stellarAcct(recipient)} linkLabel="Account on explorer" /></p>
       {landed
-        ? <p>Landed. The USDC is in this address.
-            {readiness?.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
+        ? <p>Received. The USDC landed in this wallet.
+            {Number(readiness?.usdcBalance || 0) > 0 ? <> <span className="balance-pill">Current wallet balance {String(readiness?.usdcBalance)} USDC</span></> : null}
           </p>
         : readiness ? <p>{String(readiness.headline)}
-            {readiness.usdcBalance !== undefined ? <> <span className="balance-pill">USDC balance {String(readiness.usdcBalance)}</span></> : null}
+            {Number(readiness.usdcBalance || 0) > 0 ? <> <span className="balance-pill">Current wallet balance {String(readiness.usdcBalance)} USDC</span></> : null}
           </p> : null}
     </>,
   });
@@ -152,20 +152,21 @@ function Receipt() {
     <main>
       <section className="hero" style={{ paddingBottom: 0, gridTemplateColumns: "1fr" }}>
         <div>
-          <span className="eyebrow">Receipt · Stellar mainnet</span>
-          <h1>{landed ? "Landed. Here is the proof" : "Arrival receipt"}</h1>
+          <span className="eyebrow">Receipt</span>
+          <h1>{landed ? "Received" : "Payment receipt"}</h1>
           <p className="lede">
-            Every step links to a public explorer so anyone can verify the burn, readiness, and
-            mint directly — no wallet or setup required.
+            {landed && decoded
+              ? `${String(decoded.amountUsdc)} USDC arrived in the receiver's Stellar wallet.`
+              : "This page shows where a payment has reached. No wallet needed to check it."}
           </p>
           <p className="meta-line">
-            {steps.length} proof step{steps.length === 1 ? "" : "s"} · Explorer-linked · No wallet needed
+            Public proof under Details · No wallet needed
           </p>
         </div>
       </section>
 
       <section className="card">
-        {loading && <Busy text="Reading mainnet state for this receipt…" />}
+        {loading && <Busy text="Checking this payment…" />}
         {error && (
           <Verdict tone="bad" chip="Lookup failed" title="Could not read this receipt">
             <p>{error}</p>
@@ -176,16 +177,27 @@ function Receipt() {
             <div className="empty-icon" aria-hidden="true"><IconReceipt size={20} /></div>
             <h2>No receipt yet</h2>
             <p className="muted">
-              Run a check or an arrival on the homepage, then open the receipt link it gives you.
-              A completed run fills burn, activation, and mint hashes here.
+              Make a payment first, then open the receipt link from the payment page.
+              A completed payment shows Received here, with public proof under Details.
             </p>
             <div className="btn-row" style={{ justifyContent: "center" }}>
-              <a className="btn-primary btn-link" href="/#ready">Check an address</a>
-              <a className="btn-link secondary" href="/#complete">Complete an arrival</a>
+              <a className="btn-primary btn-link" href="/#get-paid">Get paid</a>
+              <a className="btn-link secondary" href="/#how">How it works</a>
             </div>
           </div>
         )}
+        {steps.length > 0 && !loading && (
+          <Verdict tone={landed ? "ok" : "warn"} chip={landed ? "Received" : "In progress"}
+            title={landed && decoded ? `${String(decoded.amountUsdc)} USDC received` : landed ? "Payment received" : "Payment not received yet"}>
+            <p>{landed
+              ? "The money is in the receiver's Stellar wallet. Public proof is under Details below."
+              : "Delivery usually takes about 15–20 minutes. This payment is delayed, not lost — check again shortly."}</p>
+          </Verdict>
+        )}
         {steps.length > 0 && (
+          <details className="fold">
+            <summary><span>Details<span className="sub">Public proof, step by step</span></span></summary>
+            <div className="fold-body">
           <ol className="timeline">
             {steps.map((s, i) => (
               <li key={s.title}>
@@ -199,7 +211,6 @@ function Receipt() {
               </li>
             ))}
           </ol>
-        )}
         <p className="sim-note">
           <span className="note-icon" aria-hidden="true"><IconInfo size={16} /></span>
           <span>
@@ -209,6 +220,9 @@ function Receipt() {
             landed.
           </span>
         </p>
+            </div>
+          </details>
+        )}
         <div className="btn-row">
           <a className="btn-link secondary" href="/">
             <IconArrowLeft size={16} />
