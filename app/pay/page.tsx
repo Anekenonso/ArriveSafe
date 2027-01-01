@@ -11,7 +11,7 @@ import {
   validPaymentRequest,
 } from "@/lib/payment";
 import { api, type Json } from "../plain";
-import { Busy, HashChip, IconChevronDown, Verdict, baseTx, stellarTx } from "../ui";
+import { Busy, HashChip, IconCheck, IconChevronDown, Verdict, baseTx, stellarTx } from "../ui";
 
 type Stage = "ready" | "paying" | "paid" | "onitsway" | "received";
 const STAGES: { id: Stage; label: string }[] = [
@@ -261,7 +261,7 @@ function PayInner() {
           <Verdict tone="warn" chip="Check failed" title="We could not check this link">
             <p>To protect you from paying twice, payment is paused until the check works. Wait a few seconds, then tap Try the check again.</p>
             <div className="btn-row">
-              <button onClick={() => { setLinkState("checking"); void checkLink().then(setLinkState); }}>
+              <button className="secondary" onClick={() => { setLinkState("checking"); void checkLink().then(setLinkState); }}>
                 Try the check again
               </button>
             </div>
@@ -272,11 +272,20 @@ function PayInner() {
             <p>Ask them to tap Get paid on ArriveSafe first, then send a fresh link. Do not pay yet — no money has moved.</p>
           </Verdict>
         )}
-        <div className="pay-status" aria-label="Payment status">
-          {STAGES.map((s, i) => (
-            <span key={s.id} className={stage === "received" || i < stageIdx ? "done" : i === stageIdx ? "on" : ""}>{s.label}</span>
-          ))}
-        </div>
+        <ol className="pay-status" aria-label="Payment status">
+          {STAGES.map((s, i) => {
+            const isDone = stage === "received" || i < stageIdx;
+            const isOn = !isDone && i === stageIdx;
+            return (
+              <li key={s.id} className={isDone ? "done" : isOn ? "on" : ""}>
+                <span className="pay-node" aria-hidden="true">
+                  {isDone ? <IconCheck size={12} /> : i + 1}
+                </span>
+                <span>{s.label}</span>
+              </li>
+            );
+          })}
+        </ol>
         {stage === "ready" && linkState === "checking" && <Busy text="Checking this link has not been paid yet…" />}
         {stage === "ready" && linkState === "unpaid" && (
           <div className="btn-row">

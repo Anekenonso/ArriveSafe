@@ -48,28 +48,21 @@ export default function Home() {
         <GetPaid />
       </section>
 
-      <section className="card" id="pay">
-        <div className="card-head">
-          <span className="step-num">2</span>
-          <div>
-            <span className="kicker">Paying someone?</span>
-            <h2>Open their link and tap Pay</h2>
-            <p>
-              You will see who you are paying and how much. Confirm in MetaMask on Base —
-              you need that amount of USDC plus a little ETH for the network fee.
-              We handle the rest and show you Paid, then Received.
-            </p>
-          </div>
-        </div>
-      </section>
+      <aside className="role-callout" id="pay">
+        <span className="kicker">For the person paying you</span>
+        <h2>Open their link and tap Pay</h2>
+        <p>
+          You will see who you are paying and how much. Confirm in MetaMask on Base —
+          you need that amount of USDC plus a little ETH for the network fee.
+          We handle the rest and show you Paid, then Received.
+        </p>
+      </aside>
 
-      <section className="receipt-cta" id="proof">
-        <div>
-          <h2>Proof it works</h2>
-          <p>Real people have completed real payments through ArriveSafe. Recent completed payments appear here on their own — check any of them yourself.</p>
-          <ProofList limit={3} />
-          <p className="proof-all"><a href="/receipt">See all receipts <IconArrowRight size={14} /></a></p>
-        </div>
+      <section className="proof-card" id="proof">
+        <h2>Proof it works</h2>
+        <p>Real people have completed real payments through ArriveSafe. Recent completed payments appear here on their own — check any of them yourself.</p>
+        <ProofList limit={3} />
+        <p className="proof-all"><a href="/receipt">See all receipts <IconArrowRight size={14} /></a></p>
       </section>
 
       <details className="fold">

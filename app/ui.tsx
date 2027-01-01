@@ -136,7 +136,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
       }}
     >
       {done ? <IconCheck size={14} /> : <IconCopy size={14} />}
-      <span aria-live="polite">{done ? "Copied" : failed ? "Copy failed — long-press the text to copy" : label}</span>
+      <span aria-live="polite">{done ? "Copied" : failed ? "Copy failed" : label}</span>
     </button>
   );
 }

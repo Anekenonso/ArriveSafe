@@ -6,6 +6,7 @@ import {
   HashChip,
   IconArrowLeft,
   IconCheck,
+  IconChevronDown,
   IconInfo,
   IconReceipt,
   Verdict,
@@ -192,7 +193,7 @@ function Receipt() {
   });
   return (
     <main>
-      <section className="hero" style={{ paddingBottom: 0, gridTemplateColumns: "1fr" }}>
+      <section className="hero hero-single">
         <div>
           <span className="eyebrow">Receipt</span>
           <h1>{landed ? "Received" : "Payment receipt"}</h1>
@@ -216,8 +217,10 @@ function Receipt() {
         )}
         {steps.length === 0 && !error && !loading && (
           <div>
-            <div className="empty-icon" aria-hidden="true"><IconReceipt size={20} /></div>
-            <h2>Recent receipts</h2>
+            <div className="empty-head">
+              <div className="empty-icon" aria-hidden="true"><IconReceipt size={18} /></div>
+              <h2>Recent receipts</h2>
+            </div>
             <p className="muted">
               Completed payments appear here on their own once the money lands —
               nothing is added by hand. Open a payment&apos;s own receipt link for
@@ -242,7 +245,10 @@ function Receipt() {
         )}
         {steps.length > 0 && (
           <details className="fold">
-            <summary><span>Details<span className="sub">Public proof, step by step</span></span></summary>
+            <summary>
+              <span>Details<span className="sub">Public proof, step by step</span></span>
+              <IconChevronDown size={16} className="fold-chevron" />
+            </summary>
             <div className="fold-body">
           <ol className="timeline">
             {steps.map((s, i) => (

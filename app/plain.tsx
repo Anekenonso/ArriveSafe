@@ -98,7 +98,7 @@ export function GetPaid() {
             <button className="primary" onClick={start} disabled={Boolean(busy)}>
               {busy ? <><span className="spinner" aria-hidden="true" />Working…</> : "2. Make my payment link"}
             </button>
-            <button onClick={() => { setAddress(""); setLink(""); }} disabled={Boolean(busy)}>Use a different wallet</button>
+            <button className="secondary" onClick={() => { setAddress(""); setLink(""); }} disabled={Boolean(busy)}>Use a different wallet</button>
           </div>
         </>
       )}
